@@ -43,7 +43,10 @@ function appearance(){
 }
 function frameRate(){
  if($('fps').value!=='custom')return Number($('fps').value);
- const raw=$('customFps').value.trim().replace(',','.');
+ return parseRate($('customFps').value);
+}
+function parseRate(value){
+ const raw=value.trim().replace(',','.');
  if(!/^[0-9]{1,3}(?:[.][0-9]{1,3})?$/.test(raw))return NaN;
  const f=Number(raw);
  return f>=1&&f<=240?f:NaN;
@@ -80,7 +83,7 @@ function defaults(){
  for(const id of boolFields)$(id).checked=['keyboard','aurora','stars'].includes(id);
  for(const id of ['aspect','range','fit','mapping','impact','rail'])$(id).selectedIndex=0;
  $('caption').value='';$('size').value=720;$('fps').value='60';$('customFps').value='59.94';$('format').value='auto';$('includeAudio').checked=true;$('trim').checked=false;
- $('volumeLevel').value=.85;volume();refreshControls();
+ $('timbre').value='piano';$('volumeLevel').value=.85;volume();refreshControls();
 }
 function tab(page){
  for(const b of $('tabs').children){$(b.dataset.page).hidden=b.dataset.page!==page;b.setAttribute('aria-pressed',b.dataset.page===page)}
@@ -89,8 +92,7 @@ function update(){
  refreshControls();cancelAnimationFrame(sizing);sizing=requestAnimationFrame(()=>{makeScene();draw(time,true)});
 }
 for(const e of $('tabs').children)e.onclick=()=>tab(e.dataset.page);
-for(const e of $('palettes').children)e.onclick=()=>{theme(+e.dataset.i);update()};
-$('reset').onclick=()=>{defaults();update();notice('Đã đặt lại hiệu ứng. Tệp MIDI và phông nền của bạn vẫn được giữ.')};
+for(const e of $('palettes').children)e.onclick=()=>{theme(+e.dataset.i);update();saveSettings()};
 for(const id of [...controls.map(x=>x[0]),...setFields,...boolFields])$(id).addEventListener('input',()=>{
  if(id==='caption')$('titleOn').checked=!!$('caption').value.trim();update();
 });
@@ -293,7 +295,7 @@ function load(file,name,example=false){
   if(d.type==='error')return fault(d.message);
   if(d.type==='score'){
    score=d;time=0;warm();
-   $('label').textContent=example?'Bản nhạc mẫu':'Tệp MIDI';$('song').textContent=name;$('song').title=name;$('caption').value='';$('caption').placeholder=name;$('demo').hidden=example;
+   $('label').textContent=example?'Bản nhạc mẫu':'Tệp MIDI';$('song').textContent=name;$('song').title=name;$('caption').placeholder=name;$('demo').hidden=example;
    $('stats').textContent=d.notes.length.toLocaleString('vi-VN')+' nốt  ·  '+d.tracks+' track  ·  '+d.tempo+' BPM'+(d.tempoChanges>1?' +':'');
    timeline.max=d.duration;$('length').textContent=' / '+formatTime(score.duration);
    $('start').value=0;$('end').value=d.duration.toFixed(2);$('trim').checked=false;
@@ -330,7 +332,7 @@ async function demo(){
 }
 $('demo').onclick=demo;
 $('open').onclick=()=>$('file').click();$('file').onchange=e=>{openMidi(e.target.files[0]);e.target.value=''};
-$('sound').onclick=()=>{$('volumeLevel').value=+$('volumeLevel').value?0:.85;volume()};
+$('sound').onclick=()=>{$('volumeLevel').value=+$('volumeLevel').value?0:.85;volume();saveSettings()};
 $('volumeLevel').oninput=volume;
 hot.onclick=stageCanvas.onclick=toggle;
 $('back').onclick=()=>{if(playing||waiting)playNow(0);else draw(0,true)};
@@ -349,13 +351,13 @@ function revoke(bg){
  URL.revokeObjectURL(bg.url);
 }
 function clearBack(){
- backTicket++;const old=backdrop;backdrop=null;revoke(old);$('backgroundName').textContent='Bầu trời mặc định';$('clearBack').hidden=true;update();
+ backTicket++;const old=backdrop;backdrop=null;revoke(old);$('backgroundName').textContent='Bầu trời mặc định';$('clearBack').hidden=true;forgetBack();saveSettings();update();
 }
-async function setBack(file){
+async function setBack(file,restoring=false){
  if(!file||job)return;
  const my=++backTicket,video=file.type.startsWith('video/')||/\.(webm|m4v|mov|mp4)$/i.test(file.name);
  if(!video&&!/\.(png|jpe?g|webp|avif)$/i.test(file.name)){notice('Chọn ảnh PNG, JPEG, WebP hoặc video nền MP4, WebM.',true);return}
- const asset={video,el:video?document.createElement('video'):new Image(),url:URL.createObjectURL(file)};
+ const asset={file,video,el:video?document.createElement('video'):new Image(),url:URL.createObjectURL(file)};
  const v=asset.el;
  try{
   const ready=new Promise((ok,no)=>{
@@ -370,13 +372,18 @@ async function setBack(file){
   if(video&&(!(v.duration>0&&isFinite(v.duration))||!v.videoWidth))throw Error();
   if(my!==backTicket||job){revoke(asset);return}
   const old=backdrop;backdrop=asset;revoke(old);
+  if(!restoring)forgetBack();
   if(video){
-   $('offset').max=Math.max(.1,Math.floor(v.duration*10-1)/10);$('offset').value=0;
+   const offset=+$('offset').value;
+   $('offset').max=Math.max(.1,Math.floor(v.duration*10-1)/10);
+   $('offset').value=Math.min(offset,+$('offset').max);
    v.onseeked=()=>{if(!playing&&!job&&backdrop===asset&&scene)scene(time)};
    if(playing)v.play().catch(()=>{});
   }
-  $('backgroundName').textContent=file.name;$('clearBack').hidden=false;update();notice('Đã đặt '+(video?'video nền · tự lặp, tắt tiếng.':'ảnh nền.'));
- }catch{revoke(asset);if(my===backTicket)notice('Không đọc được nền. Thử ảnh JPG, video MP4 H.264 hoặc WebM.',true)}
+  $('backgroundName').textContent=file.name;$('clearBack').hidden=false;backControls();update();
+  if(restoring)return;
+  saveSettings();notice('Đã đặt '+(video?'video nền · tự lặp, tắt tiếng.':'ảnh nền.'));
+ }catch{revoke(asset);if(my===backTicket&&restoring)backHint('Không đọc được nền đã lưu. Chọn lại tệp hoặc bấm Gỡ nền.',true);else if(my===backTicket)notice('Không đọc được nền. Thử ảnh JPG, video MP4 H.264 hoặc WebM.',true)}
 }
 $('chooseBack').onclick=()=>$('backFile').click();$('backFile').onchange=e=>{setBack(e.target.files[0]);e.target.value=''};
 $('clearBack').onclick=clearBack;
@@ -465,4 +472,208 @@ $('begin').onclick=async()=>{
   $('abort').hidden=true;$('dismiss').disabled=false;job=null;transport();draw(time,true);
  }
 };
-defaults();demo();
+// Only UI preferences belong in localStorage. One project folder = one profile,
+// regardless of index.html, the query string or the hash used to open it.
+const profileKey='nocturne:'+new URL('.',location.href).pathname+':settings';
+const prefFields=[...setFields,...boolFields,...controls.map(x=>x[0]),'volumeLevel','timbre','size','fps','customFps','format','includeAudio'];
+const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+let lastCustom='59.94',backgroundKey='',newerProfile=false;
+function statusText(id,s,error=false){
+ const el=$(id);if(el.textContent!==s)el.textContent=s;
+ el.classList.toggle('error',error);el.hidden=!s;
+}
+function profileHint(s,error){statusText('settingsStatus',s,error)}
+function readPreference(id){
+ const el=$(id);
+ if(el.type==='checkbox')return el.checked;
+ if(el.type==='range')return +el.value;
+ if(id==='customFps'){
+  if(parseRate(el.value))lastCustom=el.value.trim();
+  return lastCustom;
+ }
+ return el.value;
+}
+function applyPreference(id,value){
+ const el=$(id);
+ if(el.type==='checkbox'){
+  if(typeof value!=='boolean')return false;
+  el.checked=value;
+ }else if(el.type==='range'){
+  const min=+el.min,step=+el.step,max=id==='offset'?1e8:+el.max;
+  if(!Number.isFinite(value)||value<min||value>max)return false;
+  if(id==='offset')el.max=Math.max(60,value);
+  el.value=+(min+Math.round((value-min)/step)*step).toFixed(4);
+ }else{
+  if(typeof value!=='string')return false;
+  if(el.type==='color'&&!/^#[0-9a-f]{6}$/i.test(value))return false;
+  if(el.tagName==='SELECT'&&![...el.options].some(o=>o.value===value))return false;
+  if(id==='caption'&&(value.length>el.maxLength||/[\x00-\x1f]/.test(value)))return false;
+  if(id==='customFps'){
+   if(!parseRate(value)||value.length>el.maxLength)return false;
+   lastCustom=value.trim();
+  }
+  el.value=value;
+ }
+ return true;
+}
+function saveSettings(manual=false){
+ if(newerProfile&&!manual)return false;
+ const preferences={};
+ for(const id of prefFields)preferences[id]=readPreference(id);
+ try{
+  const bytes=JSON.stringify({version:1,preferences,backgroundKey});
+  localStorage.setItem(profileKey,bytes);
+  if(localStorage.getItem(profileKey)!==bytes)throw Error();
+  newerProfile=false;
+  if(!frameRate())profileHint('FPS không hợp lệ. Đã giữ giá trị hợp lệ gần nhất.',true);
+  else profileHint(manual?'Đã lưu cài đặt trên trình duyệt này.':'Đã tự lưu trên trình duyệt này.');
+  return true;
+ }catch{
+  profileHint('Chưa lưu được. Kiểm tra quyền lưu dữ liệu và dung lượng trống.',true);
+  return false;
+ }
+}
+function restoreSettings(){
+ let text;
+ try{text=localStorage.getItem(profileKey)}
+ catch{profileHint('Trình duyệt đang chặn lưu cài đặt.',true);return}
+ if(text===null)return;
+ try{
+  if(text.length>32768)throw Error();
+  const source=JSON.parse(text);
+  if(!record(source))throw Error();
+  // Accept earlier flat/unnumbered preference objects, not arbitrary fields.
+  const version=source.version??0;
+  if(Number.isInteger(version)&&version>1){
+   newerProfile=true;profileHint('Bản lưu mới hơn trang này. Bấm Lưu để ghi đè.',true);return;
+  }
+  if(version!==0&&version!==1)throw Error();
+  const prefs=version===0?(source.settings??source):source.preferences;
+  if(!record(prefs))throw Error();
+  let bad=false,seen=false;
+  for(const id of prefFields)if(Object.hasOwn(prefs,id)){
+   seen=true;if(!applyPreference(id,prefs[id]))bad=true;
+  }
+  if(!seen)throw Error();
+  volume();refreshControls();
+  if(version===0)saveSettings();
+  profileHint(bad?'Đã bỏ qua vài cài đặt không hợp lệ.':'Đã khôi phục cài đặt trên trình duyệt này.',bad);
+  if(version===1&&typeof source.backgroundKey==='string'&&/^[a-z0-9-]{6,80}$/i.test(source.backgroundKey)){
+   backgroundKey=source.backgroundKey;
+   restoreBack(backgroundKey);
+  }
+ }catch{
+  profileHint('Bản lưu không hợp lệ. Bấm Lưu để tạo lại.',true);
+ }
+}
+function resetSettings(){
+ const previous=$('timbre').value;
+ ++backTicket;
+ forgetBack(true);
+ try{
+  localStorage.removeItem(profileKey);
+  newerProfile=false;
+  profileHint('Đã xóa cài đặt đã lưu.');
+ }catch{profileHint('Đã đặt lại trong tab này, không thể xóa bản lưu.',true)}
+ lastCustom='59.94';defaults();
+ if(previous!==$('timbre').value)$('timbre').onchange();
+ update();notice('Đã đặt lại cài đặt. MIDI và nền đang mở vẫn ở trong tab này.');
+}
+function bindSettings(){
+ for(const id of prefFields){
+  const el=$(id);
+  el.setAttribute('autocomplete','off');
+  // Write on the edit itself. Even reloading mid-drag or hiding a mobile tab
+  // needs no unload callback, and idle tabs cannot undo newer settings.
+  for(const event of ['input','change'])el.addEventListener(event,()=>saveSettings());
+ }
+ $('saveSettings').onclick=()=>saveSettings(true);
+ $('reset').onclick=resetSettings;
+ $('rememberBack').onchange=()=>{if($('rememberBack').checked)saveBack();else{forgetBack();saveSettings()}};
+}
+
+// A background is private media, not a setting. Store at most one opt-in
+// local copy per project, separate from the small JSON preferences.
+const maxBackBytes=32*1024*1024;
+let mediaGeneration=0,backQueue=Promise.resolve();
+function backHint(text,error){statusText('backMemory',text,error)}
+function fileStore(action,data){
+ const task=()=>new Promise((resolve,reject)=>{
+  const open=indexedDB.open(profileKey+':media',1);
+  let expired=false;
+  const fail=()=>{expired=true;reject(Error('IndexedDB'))};
+  open.onblocked=open.onerror=fail;
+  open.onupgradeneeded=()=>{if(!expired)open.result.createObjectStore('background')};
+  open.onsuccess=()=>{
+   const db=open.result;
+   if(expired){db.close();return}
+   try{
+    const tx=db.transaction('background',action==='read'?'readonly':'readwrite');
+    const store=tx.objectStore('background');
+    const req=action==='read'?store.get('current'):action==='write'?store.put(data,'current'):store.delete('current');
+    tx.oncomplete=()=>resolve(req.result);
+    tx.onabort=tx.onerror=fail;
+   }catch{fail()}finally{db.close()}
+  };
+ });
+ // Serialize writes and deletions when files or switches change rapidly.
+ const result=backQueue.then(task);
+ backQueue=result.catch(()=>{});
+ return result;
+}
+function backControls(){
+ $('rememberRow').hidden=!backdrop;
+ const large=backdrop?.file.size>maxBackBytes;
+ $('rememberBack').disabled=!!large;
+ $('rememberBack').checked=!!backgroundKey;
+ if(!backdrop){$('clearBack').hidden=!backgroundKey;backHint('');return}
+ if(large)backHint('Nền trên 32 MiB chỉ dùng trong tab này.');
+ else if(backgroundKey)backHint('Đã nhớ nền. Tắt tùy chọn này để xóa bản sao.');
+ else backHint('Tùy chọn này lưu một bản sao trong trình duyệt (tối đa 32 MiB).');
+}
+function forgetBack(force=false){
+ const erase=backgroundKey||$('rememberBack').checked||$('rememberBack').dataset.busy;
+ const generation=++mediaGeneration;
+ backgroundKey='';
+ delete $('rememberBack').dataset.busy;
+ backControls();
+ if(erase||force)fileStore('delete').catch(()=>{
+  if(erase&&generation===mediaGeneration)backHint('Chưa xóa được bản sao nền. Hãy xóa dữ liệu trang trong trình duyệt.',true);
+ });
+}
+async function saveBack(){
+ const file=backdrop?.file;
+ if(!file||file.size>maxBackBytes||newerProfile){backControls();return}
+ const generation=++mediaGeneration;
+ const key=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+ $('rememberBack').dataset.busy='1';
+ backHint('Đang lưu nền trên thiết bị…');
+ try{
+  await fileStore('write',{key,name:file.name,blob:file});
+  if(generation!==mediaGeneration)return;
+  backgroundKey=key;
+  if(!saveSettings()){forgetBack();backHint('Không thể lưu nền cùng cài đặt.',true);return}
+  delete $('rememberBack').dataset.busy;
+  backControls();
+ }catch{
+  if(generation!==mediaGeneration)return;
+  delete $('rememberBack').dataset.busy;
+  $('rememberBack').checked=false;
+  backHint('Không thể nhớ nền. Kiểm tra quyền lưu và dung lượng trống.',true);
+ }
+}
+async function restoreBack(key){
+ const ticket=backTicket;
+ $('clearBack').hidden=false;backHint('Đang mở lại nền…');
+ try{
+  const data=await fileStore('read');
+  if(ticket!==backTicket||key!==backgroundKey)return;
+  if(!data||data.key!==key||typeof data.name!=='string'||!(data.blob instanceof Blob)||!data.blob.size||data.blob.size>maxBackBytes)throw Error();
+  await setBack(new File([data.blob],data.name,{type:data.blob.type}),true);
+ }catch{
+  if(ticket===backTicket&&key===backgroundKey)backHint('Không mở được nền đã lưu. Chọn lại tệp hoặc bấm Gỡ nền.',true);
+ }
+}
+
+
+defaults();restoreSettings();bindSettings();demo();

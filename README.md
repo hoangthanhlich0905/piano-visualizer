@@ -4,7 +4,15 @@ Mở MIDI để xem các nốt rơi xuống bàn phím, nghe tiếng đàn tổn
 
 ## Cập nhật trang đang chạy
 
-ZIP **Nocturne-Light-FX** là bản cập nhật, không chạy độc lập. Dùng trên trang Nocturne đã có bản nâng cấp xuất video 2K/4K và bản Sustain FX. Giải nén, ghi đè đúng sáu tệp `index.html`, `style.css`, `app.js`, `scene.js`, `piano.js`, `README.md` vào thư mục cũ và commit cùng lúc. Giữ nguyên `video.js`, `mark.svg` và các thư mục có sẵn. Khi Pages triển khai xong, tải lại trang. Bên dưới khung xem sẽ có mục **Piano cơ bản**. Các tệp tiếng đàn cũ có thể để nguyên trên máy chủ, bản này không tải chúng.
+ZIP **Nocturne-Settings** là bản cập nhật cho trang đã cài **Nocturne-Light-FX**, không chạy độc lập. Giải nén và ghi đè đúng bốn tệp `index.html`, `style.css`, `app.js`, `README.md` cạnh nhau tại thư mục gốc của Nocturne. Không tạo thêm thư mục con. Giữ nguyên tất cả các tệp khác, rồi commit cùng lúc và chờ Pages triển khai xong. Tải lại trang; bạn sẽ thấy nút **Lưu** cạnh **Đặt lại**.
+
+## Ghi nhớ cài đặt
+
+- Cài đặt tự lưu sau mỗi lần chỉnh. Có thể bấm **Lưu** để xác nhận. Mở lại đúng đường dẫn trang trong cùng trình duyệt, hồ sơ người dùng và thiết bị. Thử đổi màu hoặc hiệu ứng, tải lại rồi kiểm tra thông báo **Đã khôi phục cài đặt**.
+- Trang nhớ màu, hiệu ứng, vạch ngang, vị trí/tỉ lệ/độ mờ của nền, bố cục, tiêu đề tự nhập, tiếng đàn, âm lượng nghe thử, độ phân giải, FPS, định dạng và tùy chọn âm thanh khi xuất. Để trống tiêu đề để lấy theo tên bài. Nếu FPS tự nhập không hợp lệ, trang giữ giá trị hợp lệ gần nhất.
+- Để nhớ **tệp** nền, chọn ảnh/video rồi bật **Nền → Nhớ nền này trên máy**. Đợi thông báo **Đã nhớ nền** trước khi tải lại. Tối đa một bản sao 32 MiB trong trình duyệt, tùy dung lượng trống. Nền mới cần bật lại tùy chọn này. Tắt công tắc, thay nền, **Gỡ nền** hoặc **Đặt lại** sẽ xóa bản sao đã lưu, không xóa tệp gốc.
+- **Đặt lại** trả các cài đặt về mặc định và xóa bản lưu. MIDI và nền đang mở vẫn dùng được trong tab hiện tại. Trang không lưu tệp MIDI, vị trí phát, giới hạn cắt đoạn, dữ liệu âm thanh hay video đã xuất. Sau khi tải lại, chọn lại MIDI của bạn.
+- Cài đặt dùng bộ nhớ cục bộ của trang. Trình duyệt chặn lưu dữ liệu, chế độ riêng tư, đổi tên miền/đường dẫn, xóa dữ liệu trang hoặc thiết bị thiếu bộ nhớ có thể khiến bản lưu không còn khả dụng. Không đồng bộ lên tài khoản hoặc giữa thiết bị. Các trang cùng tên miền có thể dùng chung vùng lưu trữ; chỉ nhớ tệp nền trên thiết bị và tên miền bạn tin cậy.
 
 ## Đưa bản đầy đủ lên GitHub Pages
 
@@ -26,7 +34,7 @@ ZIP **Nocturne-Light-FX** là bản cập nhật, không chạy độc lập. D�
 - **Bố cục**: mặc định 16:9 YouTube, có thể đổi sang 21:9 điện ảnh, 9:16 dọc hoặc 1:1 vuông. Chọn toàn bộ 88 phím hoặc **Vừa bản nhạc** để phóng lớn vùng đang chơi. Có thể ẩn bàn phím, chỉnh chiều cao, bật nhãn Đô, chỉ báo pedal và tiêu đề. Mặc định không ghi tên bản nhạc, logo hay giao diện vào video.
 - Nhấn nút phát hoặc chạm vào khung hình để phát/tạm dừng. Có thể tua bằng thanh thời gian. Khi không nhập dữ liệu, dùng phím cách để phát/tạm dừng, mũi tên trái hoặc phải để nhảy 5 giây.
 - Chọn **Xuất video → Tạo video → Tải video**. Để kiểm tra nhanh, bật **Chỉ xuất một đoạn**, nhập thời gian đầu/cuối theo giây. Thanh âm lượng của trình phát chỉ ảnh hưởng khi nghe thử. Video dùng đúng tiếng đàn đã chọn. Muốn xuất không tiếng, tắt **Âm thanh** trong hộp xuất.
-- Lưu video trước khi tải lại hoặc đóng trang. Tệp nguồn và cài đặt không được lưu qua lần mở kế tiếp. **Đặt lại** trả các tùy chỉnh về mặc định nhưng không gỡ MIDI hoặc phông nền.
+- Lưu video trước khi tải lại hoặc đóng trang. Video đã dựng không nằm trong phần cài đặt tự lưu.
 
 ## Chọn cấu hình
 
