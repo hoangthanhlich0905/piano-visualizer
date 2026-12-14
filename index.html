@@ -1,0 +1,110 @@
+<!doctype html><html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0b0e14">
+<title>Nocturne · Piano Visualizer</title>
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
+<script defer src="vendor/webm-muxer.js"></script><script defer src="vendor/mp4-muxer.js"></script>
+<script defer src="scene.js"></script><script defer src="video.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol viewBox="0 0 24 24" id="upload"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+ <symbol viewBox="0 0 24 24" id="download"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+ <symbol viewBox="0 0 24 24" id="play"><path fill="currentColor" stroke="none" d="M6 4.7q0-2 2-1l12 7.2q1.4 1 0 2.2L8 20.3q-2 1-2-1z"/></symbol>
+ <symbol viewBox="0 0 24 24" id="pause"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+ <symbol viewBox="0 0 24 24" id="home"><path d="M5 5v14M18 5 7 12l11 7z"/></symbol>
+ <symbol viewBox="0 0 24 24" id="volume"><path d="m4 9 4 0 5-5v16l-5-5H4zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+ <symbol viewBox="0 0 24 24" id="mute"><path d="m4 9 4 0 5-5v16l-5-5H4zM17 10l5 5m-5 0 5-5"/></symbol>
+ <symbol viewBox="0 0 24 24" id="frame"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4"/></symbol>
+ <symbol viewBox="0 0 24 24" id="resetIcon"><path d="M3.5 11a8.5 8.5 0 1 1 2 6.5M3.5 4v7h6"/></symbol>
+ <symbol viewBox="0 0 24 24" id="lock"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+ <symbol viewBox="0 0 24 24" id="music"><path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/></symbol>
+ <symbol viewBox="0 0 24 24" id="arrow"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+ <symbol viewBox="0 0 24 24" id="tick"><path d="m5 12 4 4L19 6"/></symbol>
+ <symbol viewBox="0 0 24 24" id="close"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+</svg>
+<header class="bar"><div class="wrap flex">
+<div class="brand"><img src="mark.svg" width="39" height="39" alt="">Nocturne<span>Piano Visualizer</span></div>
+<div class="actions"><input id="file" type="file" hidden accept=".mid,.midi,audio/midi,audio/x-midi"><button class="secondary" id="open"><svg><use href="#upload"/></svg>Mở MIDI</button><button class="primary" id="export" disabled><svg><use href="#download"/></svg>Xuất video</button></div>
+</div></header>
+<main class="wrap">
+<section class="workspace">
+  <div class="track flex"><div class="trackname"><div class="overline" id="label">Bản nhạc mẫu</div><h1 id="song">Mây ngâu</h1></div><div class="stats" id="stats"></div></div>
+  <div id="preview">
+  <div id="frameBox" class="view"><canvas aria-label="Piano roll và bàn phím của bản nhạc" id="canvas" width="1280" height="720"></canvas>
+  <button id="full" aria-label="Toàn màn hình" class="icon"><svg><use href="#frame"/></svg></button>
+  <div id="loading" class="overlay" hidden><div><strong id="loadText">Chuẩn bị âm thanh</strong><progress id="loadBar" max="100" value="0"></progress></div></div>
+  </div>
+  <div class="deck">
+    <div class="scrub"><canvas aria-hidden="true" id="wave" height="42"></canvas><input id="timeline" aria-label="Tua bản nhạc" type="range" min="0" max="1" value="0" step=".001" disabled></div>
+    <div class="transport flex">
+    <button class="icon" id="back" aria-label="Về đầu" disabled><svg><use href="#home"/></svg></button><button id="toggle" aria-label="Phát" disabled><svg><use href="#play"/></svg></button>
+    <div class="time"><span id="current">0:00</span><span id="length"> / 0:00</span></div>
+    <div class="audio"><button class="icon" id="sound" aria-label="Tắt tiếng"><svg><use href="#volume"/></svg></button><input id="volumeLevel" type="range" min="0" max="1" value=".85" step=".01" aria-label="Âm lượng nghe thử"></div>
+    <span class="pedal"><i></i><span id="pedalValue">PED 0</span></span>
+    </div>
+  </div>
+  </div>
+  <div class="notice flex"><span id="hint" role="status">Đang mở bản nhạc mẫu…</span><button class="link" hidden id="demo">Mở bản mẫu</button></div>
+</section>
+<aside><div class="controls flex"><h2>Tùy chỉnh</h2><button id="reset" class="link"><svg><use href="#resetIcon"/></svg>Đặt lại</button></div>
+<div id="tabs" class="seg">
+  <button data-page="looks" aria-pressed="true">Màu sắc</button><button data-page="motion" aria-pressed="false">Hiệu ứng</button><button data-page="media" aria-pressed="false">Nền</button><button data-page="layout" aria-pressed="false">Bố cục</button>
+</div>
+<div id="looks" class="pane">
+<div class="subheading">Phong cách</div>
+<div id="palettes"></div>
+<div class="subheading">Màu nốt</div>
+<div class="swatches"><label><input type="color" id="left" value="#69E5D8">Âm trầm</label><label><input type="color" id="right" value="#FFAF88">Âm cao</label></div>
+<label class="line">Tô màu theo<select id="mapping"><option value="pitch">Cao độ</option><option value="hands">Hai vùng phím</option><option value="channel">Kênh MIDI</option><option value="track">Track MIDI</option><option value="velocity">Lực đánh</option></select></label>
+<label class="line">Phông nền<input type="color" id="bg" value="#070e1c"></label>
+</div>
+<div id="motion" class="pane" hidden>
+<div id="ranges"></div>
+<label class="line">Bầu trời sao<input id="stars" type="checkbox" checked></label>
+<label class="line">Quầng sáng nền<input id="aurora" type="checkbox" checked></label>
+<label class="line">Vạch theo phím<input id="grid" type="checkbox"></label>
+</div>
+<div id="media" class="pane" hidden>
+ <input id="backFile" type="file" accept="image/png,image/jpeg,image/webp,image/avif,video/*" hidden>
+ <button class="secondary" id="chooseBack"><svg><use href="#upload"/></svg>Chọn ảnh hoặc video nền</button>
+ <div class="flex mediaName"><span id="backgroundName">Bầu trời mặc định</span><button id="clearBack" class="link" hidden>Gỡ nền</button></div>
+ <label class="line">Cách đặt<select id="fit"><option value="cover">Lấp đầy</option><option value="contain">Hiện toàn cảnh</option></select></label>
+ <div id="backRanges"></div>
+ <small>Video nền tự lặp và tắt tiếng. Chỉ tiếng piano được đưa vào bản xuất.</small>
+ </div>
+ <div id="layout" class="pane" hidden>
+<label class="line">Khung hình<select id="aspect"><option value="21:9">21:9 · Điện ảnh</option><option value="16:9">16:9 · Ngang</option><option value="9:16">9:16 · Dọc</option><option value="1:1">1:1 · Vuông</option></select></label>
+<label class="line">Âm vực<select id="range"><option value="all">88 phím</option><option value="fit">Vừa bản nhạc</option></select></label>
+<label class="line">Bàn phím<input id="keyboard" type="checkbox" checked></label>
+<label class="line">Tên nốt Đô<input id="octaves" type="checkbox"></label>
+<label class="line">Chỉ báo pedal<input id="pedal" type="checkbox"></label>
+<label class="line">Chữ trên video<input type="checkbox" id="titleOn"></label>
+<label class="textField">Tiêu đề<input type="text" id="caption" placeholder="Tên bản nhạc" maxlength="90"></label>
+</div>
+<div class="summary flex"><span id="summaryText">21:9 · 720p · 60 fps</span><button disabled id="prefs" class="link">Cài đặt xuất<svg><use href="#arrow"/></svg></button></div>
+</aside>
+</main>
+<footer class="wrap flex"><span><svg><use href="#lock"/></svg> MIDI và video chỉ xử lý trên thiết bị của bạn</span><a href="README.md" target="_blank" rel="noopener">Hướng dẫn &amp; nguồn</a></footer>
+<div id="drop" hidden>Thả tệp MIDI vào đây</div>
+<dialog id="exportBox">
+ <form method="dialog" id="exportForm">
+ <div class="flex rowTitle"><h2>Xuất video</h2><button id="dismiss" type="button" aria-label="Đóng" class="icon" value="close"><svg><use href="#close"/></svg></button></div>
+ <section id="config">
+ <p id="trackExport"></p>
+ <div class="pair">
+ <label>Độ phân giải<select id="size"><option value="1080">1080p</option><option value="720" selected>720p</option><option value="480">480p</option></select></label>
+ <label>Khung hình/giây<select id="fps"><option value="60" selected>60 fps</option><option value="30">30 fps</option><option value="24">24 fps</option></select></label>
+ </div>
+ <label class="line">Định dạng<select id="format"><option value="auto">Tự động</option><option value="mp4">MP4 · H.264</option><option value="webm">WebM</option></select></label>
+ <label class="line">Tiếng piano<input type="checkbox" id="includeAudio" checked></label>
+ <label class="line">Chỉ xuất một đoạn<input type="checkbox" id="trim"></label>
+ <div class="pair" id="bounds" hidden><label>Từ giây<input id="start" type="number" min="0" step=".01" value="0"></label><label>Đến giây<input id="end" type="number" step=".01" min="0"></label></div>
+ <p id="codec" aria-live="polite">Đang kiểm tra bộ mã hóa…</p>
+ </section>
+ <section id="run" hidden><p id="runStatus"></p><progress id="progress" max="100" value="0"></progress><small id="exportDetail"></small></section>
+ <p id="fail" hidden role="alert"></p>
+ <div class="bottom flex"><button class="secondary" id="abort" hidden value="cancel" type="button">Hủy xuất</button><button class="primary" type="button" id="begin"><svg><use href="#download"/></svg>Tạo video</button><a id="save" class="primary" hidden><svg><use href="#download"/></svg>Tải video</a></div>
+ </form>
+</dialog>
+</body></html>
