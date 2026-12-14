@@ -50,6 +50,38 @@ function composeBackdrop(canvas,bg,o){
  c.fillStyle=o.bg;c.fillRect(0,0,w,h);
  c.drawImage(s,(w-W)*o.panX/100,(h-H)*o.panY/100,W,H);
 }
+function fxMix(x){
+  x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
+  x = Math.imul(x ^ (x >>> 15), 0x846ca68b);
+  return (x ^ (x >>> 16)) >>> 0;
+}
+function fxRand(seed, index, lane = 0) {
+  return fxMix(seed ^ Math.imul(index+1, 0x9e3779b1) ^ Math.imul(lane+1, 0x85ebca77)) / 4294967296;
+}
+// Profile sampled once per note; index is in the full score, never a viewport.
+// Playback time, resolution, FPS, and mutable random state do not enter the particle hash.
+function fxVoice(note, index) {
+  const key = (note.k & 127) | ((note.c & 15) << 7);
+  const stream = fxMix(key ^ Math.imul(note.tr, 0x27d4eb2d));
+  const onset = Math.round(note.s * 1e5);
+  const seed = fxMix(fxMix(stream ^ onset) ^ Math.imul(index+1, 0x165667b1));
+  const energy = Math.max(0, Math.min(1, (note.v-1)/126));
+  const r = lane => fxRand(seed, -1, lane);
+  return {
+    seed, energy,
+    drift: 2*r(0)-1,
+    spread: .50+1.13*r(1),
+    density: (.66+.68*r(2))*(.86+.26*energy),
+    height: (.68+.79*r(3))*(.78+.34*energy),
+    life: .76+.48*r(4),
+    size: (.76+.55*r(5))*(.84+.26*energy),
+    phase: 2*Math.PI*r(6),
+    twist: .62+.92*r(7),
+    light: 2*r(8)-1
+  };
+}
+
+
 function createScene(canvas,score,o,bg){
  const c=canvas.getContext('2d',{alpha:false}),w=canvas.width,h=canvas.height,scale=Math.min(w/1280,h/600),n=score.notes;
  const floorY=o.keyboard?Math.round(h-h*o.keyHeight/100):Math.round(h*.97),kh=h-floorY;
@@ -79,12 +111,16 @@ function createScene(canvas,score,o,bg){
    case 'track':d=mapT.indexOf(a.tr)/Math.max(1,mapT.length-1);break;
    default:d=clamp((a.k-pitches[0])/Math.max(1,pitches[1]-pitches[0]));break;
   }
-  return {...a,i,tint:Math.round(d*24),shade:mix(left,right,d),key:byKey.get(a.k)};
+  // Thin out densely packed chords at note-on, without changing the
+  // profile/count of a live note whenever its neighbours come or go.
+  const group=upper(n,a.s+.125)-upper(n,a.s-.26);
+  const detail=clamp(Math.sqrt(6/Math.max(1,group)),.32,1);
+  return {...a,i,voice:fxVoice(a,i),detail,tint:Math.round(d*24),shade:mix(left,right,d),key:byKey.get(a.k)};
  });
  // An upper envelope allows logarithmic skipping even over very long held notes.
  const trail=o.trail??1.65;
  const envelope=[];let max=-1;
- for(const a of notes){max=Math.max(max,a.e+.32,a.s+Math.max(.85,trail));envelope.push({s:max})}
+ for(const a of notes){max=Math.max(max,a.e+Math.max(.96,trail*a.voice.life));envelope.push({s:max})}
  const stock=bg?surface(1,1):surface(w,h),p=stock.getContext('2d');
  p.fillStyle=gradient(p,0,0,w,h,[[0,ink(mix(base,left,.033))],[.6,o.bg],[1,ink(mix(base,right,.04))]]);
  p.fillRect(0,0,w,h);
@@ -223,90 +259,141 @@ function createScene(canvas,score,o,bg){
   c.globalAlpha=clamp(alpha);c.drawImage(img,x-sx,y-sy,sx*2,sy*2);c.globalAlpha=1;
  }
  const impact=o.impact||'ribbon',strength=o.sparks/100,SU=Math.max(.48,scale);
- const sparks=Array.from({length:211},(_,i)=>[rnd(i*7+407),rnd(i*13+8217),rnd(i*3+24),rnd(i*17+55),rnd(i*31+625)]);
  const tau=Math.PI*2;
- // Analytic paths use only event time and a stable seed. Seeking to a moment
- // and rendering the same frame in a long movie give the very same particles.
- function hit(a,age,t){
-  if(impact==='off'||strength<=0||age<0)return;
-  const f=age/trail,vel=.36+.64*a.v/127,amp=strength*(.50+.68*vel),tint=a.tint,x=a.key.x;
-  const size=Math.min(step*1.14,32*SU),flash=clamp((a.e-t+.31)/.31)*(.28+.37*vel+.44*Math.exp(-age*7))*amp;
-  if(flash>0){
-   fleck(x,floorY,size*2.9,SU*52,tint,0,.55*flash);
-   fleck(x,floorY,size*1.38,SU*31,tint,1,.78*flash);
-   fleck(x,floorY,size*.76,SU*12,tint,2,.91*flash);
+ const smooth=v=>{const x=clamp(v);return x*x*(3-2*x)};
+ const riseAt=p=>1-(1-clamp(p))**1.85;
+ const widthUnit=Math.min(step*1.12,34*SU);
+ // The key state follows note-on/off, not the damper pedal. Every emitter is
+ // a function of *score* time. We need neither a simulation warmup nor a
+ // stream of random numbers carried from the previous frame.
+ function hit(a,t,cap){
+  if(impact==='off'||strength<=0)return;
+  const age=t-a.s,held=a.e-a.s,release=Math.max(0,t-a.e);
+  const v=a.voice,seed=v.seed,life=trail*v.life;
+  if(age<0||release>=life)return;
+  const tint=clamp(a.tint+Math.round(v.light*2),0,24),x=a.key.x;
+  const vel=v.energy,detail=a.detail;
+  const amp=strength*(.77+.51*vel)*(.99+.095*v.light)*(.69+.31*detail);
+  const unit=widthUnit*(a.key.b?.90:1);
+  const spread=unit*v.spread,drift=unit*v.drift;
+  const rise=SU*clamp((102+24*vel)*v.height,78,176);
+  const attack=Math.exp(-age*(7.5+1.6*v.twist));
+  const breath=.87+.09*Math.sin(age*(2.36+v.twist)+v.phase)+.04*Math.sin(age*6.1-v.phase);
+  const after=1-smooth(release/life),ring=age/life;
+  const flash=amp*(.57+.22*vel)*(.74*breath+1.04*attack)*(1-smooth(release/Math.min(life,.43)));
+  if(flash>.002){
+   const flare=unit*(.8+.25*v.spread);
+   fleck(x,floorY,flare*2.74,SU*48,tint,0,.59*flash);
+   fleck(x,floorY,flare*1.44,SU*28,tint,1,.82*flash);
+   fleck(x,floorY,flare*.88,SU*13,tint,2,.97*flash);
   }
-  if(f>=1)return;
-  const fade=amp*Math.pow(1-f,1.34),seed=a.i*17;
   if(impact==='pulse'){
-   const u=1-(1-f)**2.2;
-   for(let j=0;j<2;j++){
-    const v=u-j*.20;if(v<=0)continue;
-    const r=size*(.41+2.05*v),b=SU*(5+62*v),alpha=fade*(1-v)*(.91-j*.25);
-    fleck(x,floorY-SU*3,r*1.27,b*1.15,tint,0,alpha*.68);
-    c.beginPath();c.ellipse(x,floorY,r,b,0,Math.PI,tau);
-    c.lineWidth=SU*(2.45-1.65*v);c.strokeStyle=ink(mix(a.shade,white,.55),alpha);c.stroke();
-   }
+   // The initial wave has an echo. Quiet overlapping rings continue to
+   // expand while held. Each succeeding wave has its own width and lean.
+   const period=life*(.30+.092*fxRand(seed,0,46));
+   const first=Math.max(0,Math.floor((age-life)/period)),last=Math.floor(Math.min(age,held)/period);
+   const wave=(i,birth,level)=>{
+    if(birth>held&&i!==0)return;
+    const p=(age-birth)/(life*(.74+.22*fxRand(seed,i,43)));
+    if(p<=0||p>=1)return;
+    const u=riseAt(p),pulse=amp*level*smooth(p/.09)*Math.pow(1-p,1.64);
+    const r=unit*(.29+(1.70+.58*v.spread)*u*(.78+.47*fxRand(seed,i,42)));
+    const b=SU*4+rise*(.54+.26*fxRand(seed,i,44))*u;
+    const xc=x+u*(drift*.61+unit*.64*(fxRand(seed,i,45)-.5));
+    fleck(xc,floorY-SU*3,r*1.35,b*1.28,tint,0,pulse*.42);
+    c.beginPath();c.ellipse(xc,floorY,r,b,0,Math.PI,tau);
+    c.lineWidth=SU*(2.10-1.03*u)*v.size;
+    c.strokeStyle=ink(mix(a.shade,white,.56+.16*v.light),pulse*.9);c.stroke();
+   };
+   for(let i=first;i<=last;i++)wave(i,(i+(i?.23*fxRand(seed,i,40):0))*period,i===0?1.3:.77);
+   if(age<life*1.14)wave(0,life*.124,.60);
    return;
   }
-  if(impact==='ribbon'){
-   const seedPhase=rnd(seed+76)*tau,side=rnd(seed+52)>.5?1:-1;
-   const head=1-(1-f)**2.6,tail=f*f,spread=size*(.85+rnd(seed+32)*.38),rise=SU*(68+75*vel);
-   // A shared stream line carries both the light thread and the dust. The
-   // lateral curve changes smoothly in time instead of drawing random sparks.
+
+  const ribbon=impact==='ribbon',mist=impact==='mist';
+  const count=clamp(Math.round((ribbon?57:mist?54:47)*amp*v.density*detail),9,74);
+  // Different angular velocities keep even a very long note in motion.
+  // Both the dust and the filament sample the same moving flow field.
+  const strands=[];
+  if(ribbon){
+   const tip=riseAt(age/(life*.75)),tail=riseAt(release/life);
+   const lean=drift*1.17+unit*.35*Math.sin(age*1.63+v.phase);
+   const side=fxRand(seed,0,11)<.5?-1:1;
    for(let j=0;j<2;j++){
-    const phi=seedPhase+j*2.66+f*.92,sign=j?-side:side;
-    const height=rise*(j?.74:1),base=x+sign*size*.14;
-    const at=v=>base+spread*sign*(.48*v+(.12+.46*v)*Math.sin(v*6.65+phi)-.12*Math.sin(phi));
-    if(head-tail>.012){
-     const grad=c.createLinearGradient(0,floorY-tail*height,0,floorY-head*height);
-     const luminance=Math.min(1,(head-tail)*6)*fade;
-     grad.addColorStop(0,ink(a.shade,0));grad.addColorStop(.20,ink(a.shade,luminance*.72));
-     grad.addColorStop(.63,ink(mix(a.shade,white,.72),luminance*.88));grad.addColorStop(1,ink(a.shade,0));
-     c.beginPath();
-     for(let k=0;k<=24;k++){
-      const v=lerp(tail,head,k/24),px=at(v),py=floorY-height*v;
-      if(k)c.lineTo(px,py);else c.moveTo(px,py);
-     }
-     c.strokeStyle=grad;
-     for(const [line,opa] of [[10,.115],[4,.25],[1.18,.92]]){
-      c.lineWidth=line*SU;c.globalAlpha=opa*(j?.78:1);c.stroke();
-     }
-     c.globalAlpha=1;
+    const sign=j?-side:side,phi=v.phase+j*2.63+age*(1.32+.66*v.twist)+.47*Math.sin(age*1.81+v.phase);
+    const height=rise*(j?.61+.36*fxRand(seed,0,9):1)*(.97+.048*Math.sin(age*2.41+phi*.3));
+    const anchor=unit*sign*(a.key.b?.39:.54);
+    // Bend around the bright bar so that a held white key cannot mask both
+    // streams. The soft lateral bias vanishes as the lifted wisps disperse.
+    const bias=after*unit*sign*.25;
+    const at=u=>x+anchor+bias*Math.sin(u*2.52)+lean*u+sign*spread*(u*.53+(.18+u*.50)*Math.sin(u*(4.1+3.61*v.twist)+phi)-.18*Math.sin(phi));
+    strands.push({at,height});
+    if(tip-tail<.008)continue;
+    const grad=c.createLinearGradient(0,floorY-tail*height,0,floorY-tip*height);
+    const light=amp*after*clamp((tip-tail)*5)*(.85*breath+.80*attack)*(j?.83:1);
+    grad.addColorStop(0,ink(a.shade,0));grad.addColorStop(.15,ink(a.shade,light*.87));
+    grad.addColorStop(.50,ink(mix(a.shade,white,.68),light*.84));
+    grad.addColorStop(.82,ink(mix(a.shade,white,.33),light*.57));grad.addColorStop(1,ink(a.shade,0));
+    c.beginPath();
+    for(let k=0;k<=24;k++){
+     const u=lerp(tail,tip,k/24),px=at(u),py=floorY-height*u;
+     if(k)c.lineTo(px,py);else c.moveTo(px,py);
     }
-    const count=Math.min(56,Math.round(36*amp*(j?.71:1)));
-    for(let i=0;i<count;i++){
-     const [b,l,m,d,q]=sparks[(seed+69*j+i)%211],p=(f-.13*b)/(.69+.18*q);
-     if(p<=0||p>=1)continue;
-     const u=(1-(1-p)**2.13)*(.52+.56*m);
-     const px=at(u)+spread*(l-.5)*(.18+u*.68),py=floorY-u*height;
-     const a=clamp(p*14)*(1-p)**.96*(.76+.24*Math.sin(p*16+q*tau));
-     const r=Math.max(1.36,SU*(1.38+3.17*d)*(1-p*.32));
-     fleck(px,py,r,r*1.16,tint,q>.43?2:1,a);
+    c.strokeStyle=grad;
+    for(const [line,opa] of [[11,.145],[4.5,.26],[1.24,.96]]){
+     c.lineWidth=line*SU*(.78+.26*v.size);c.globalAlpha=opa;c.stroke();
     }
+    c.globalAlpha=1;
    }
-   return;
   }
-  const mist=impact==='mist',count=Math.min(76,Math.ceil((mist?57:46)*amp));
-  for(let i=0;i<count;i++){
-   const [b,j,l,d,q]=sparks[(seed+i)%211],p=(f-l*.15)/(.39+.46*b);if(p<=0||p>=1)continue;
-   const drift=(1-(1-p)**2),x1=x+(j-.5)*size*(.45+drift*(mist?3.4:3.0))+Math.sin(p*5.3+q*tau)*size*(mist?.38:.07);
-   const y=floorY-SU*(1.4+drift*(19+(mist?123:90)*d));
-   const flicker=.5+.5*Math.sin(q*23+p*20),alpha=amp*clamp(p*18)*(1-p)**.85;
-   if(mist&&i%4===0){
-    const r=SU*(12+26*p+12*q);fleck(x1,y,r,r*1.3,tint,0,alpha*.155);
+  // Each lane carries *one* live particle at most. Generations are computed
+  // directly, even after a seek ten minutes into a note. An initial transient
+  // is independent of the ongoing, phase-staggered lower-energy stream.
+  function mote(serial,p,amplitude){
+   if(p<=0||p>=1||amplitude<=.002)return;
+   const b=fxRand(seed,serial,15),j=fxRand(seed,serial,16),d=fxRand(seed,serial,17),q=fxRand(seed,serial,18);
+   const u=riseAt(p),fade=amplitude*smooth(p/.10)*(1-p)**.94;
+   const r=Math.max(1.52,SU*(1.93+3.85*d)*(.32+.73*v.size)*(1-p*.34));
+   if(ribbon){
+    const path=strands[q<.57?0:1],v0=u*(.56+.48*b);
+    const px=path.at(v0)+spread*(j-.5)*(.25+v0*.81);
+    const py=floorY-v0*path.height;
+    fleck(px,py,r,r*1.16,tint,q>.22?2:1,fade*(.84+.16*Math.sin(p*13+j*tau)));
    }else{
-    const r=Math.max(1.35,SU*(1.39+3.38*q)*(1-p*.61));
-    fleck(x1,y,r,r*(mist?1:1.54),tint,2,alpha*(mist?.22+.80*flicker:1));
-    if(mist&&flicker>.73)fleck(x1,y,r*3,r*3,tint,1,alpha*(flicker-.73));
+    const side=j>.5?1:-1,accel=mist?u:1-(1-p)**2.45;
+    const x1=x+side*unit*.45+drift*accel+(j-.5)*spread*(.55+accel*(mist?3.1:2.84))+Math.sin(p*6*v.twist+q*tau)*unit*(mist?.38:.115);
+    const y=floorY-SU*1.4-rise*accel*(.23+(mist?.94:.68)*b);
+    const twinkle=.58+.42*Math.sin(q*23+p*16);
+    if(mist&&serial%5===0){
+     const size=SU*(15+28*p+9*q)*v.size;fleck(x1,y,size,size*1.24,tint,0,fade*.146);
+    }else{
+     fleck(x1,y,r,r*(mist?1:1.78),tint,2,fade*(mist?.31+.86*twinkle:1));
+     if(mist&&twinkle>.76)fleck(x1,y,r*3.2,r*3.2,tint,1,fade*(twinkle-.76)*1.37);
+    }
    }
+  }
+  const burst=Math.min(Math.round(count*.82),cap);
+  if(ring<1)for(let k=0;k<burst;k++){
+   const delay=.105*fxRand(seed,k,2),duration=.53+.36*fxRand(seed,k,3);
+   mote(k,(ring-delay)/duration,amp*1.34);
+  }
+  const start=Math.min(.13,life*.14);
+  if(held<=start||age<=start)return;
+  for(let k=0;k<Math.min(count,cap);k++){
+   const span=life*(.51+.48*fxRand(seed,k,21)),offset=start+span*fxRand(seed,k,22);
+   if(age<offset)continue;
+   const gen=Math.floor((age-offset)/span),birth=offset+gen*span;
+   if(birth>held)continue; // no new material after release; old motes still fade
+   const serial=(gen+1)*96+k;
+   const gain=amp*(.98+.22*fxRand(seed,serial,23))*smooth((birth-start)/Math.min(.24,life*.26));
+   mote(serial,(age-birth)/span,gain);
   }
  }
  const rail=o.rail||'silk',railAlpha=(o.railIntensity??77)/100,line=Math.max(.38,SU*(o.railWidth??1.7));
  const smoothLine=gradient(c,0,0,w,0,[[0,ink(mix(left,white,.45))],[.55,ink(mix(tone,white,.75))],[1,ink(mix(right,white,.45))]]);
  const hazeH=SU*11+line*6;
  const haze=gradient(c,0,floorY-hazeH,0,floorY+hazeH,[[0,ink(tone,0)],[.30,ink(tone,.05)],[.42,ink(tone,.23)],[.50,ink(tone,.56)],[.58,ink(tone,.23)],[.7,ink(tone,.05)],[1,ink(tone,0)]]);
- function strike(t,a0,a1){
+ function strike(t,emitters){
   if(rail==='off'||railAlpha<=0)return;
   c.save();c.globalAlpha=clamp(railAlpha);
   if(rail!=='hairline'){c.fillStyle=haze;c.fillRect(0,floorY-hazeH,w,2*hazeH)}
@@ -320,29 +407,40 @@ function createScene(canvas,score,o,bg){
   }
   c.globalAlpha=1;c.globalCompositeOperation='screen';
   if(rail==='ripple'||rail==='comet'||rail==='silk'){
-   for(let i=a0;i<a1;i++){
-    const a=notes[i],f=(t-a.s)/.82;
-    if(f<0||f>=1||!a.key)continue;
-    const x=a.key.x,power=railAlpha*(.54+a.v/160)*(1-f)**1.65;
+   for(const a of emitters){
+    const v=a.voice,age=t-a.s,dur=.76*v.life,x=a.key.x;
     if(rail==='silk'){
-     fleck(x,floorY,SU*(49+122*f),line*2.8,a.tint,2,power*.79);continue;
+     const still=1-smooth(Math.max(0,t-a.e)/.42);
+     const shimmer=still*railAlpha*(.21+.12*Math.sin(v.phase+age*(2.5+v.twist)));
+     fleck(x,floorY,SU*43*v.spread,line*2.6,a.tint,2,shimmer);
     }
-    for(const sign of [-1,1]){
-     const reach=SU*(6+190*(1-(1-f)**1.42)),head=x+sign*reach;
-     if(rail==='comet'){
-      const tail=head-sign*Math.min(reach,SU*73);
-      c.fillStyle=gradient(c,tail,0,head,0,[[0,ink(a.shade,0)],[.87,ink(mix(a.shade,white,.7),power)],[1,ink(white,power)]]);
-      c.fillRect(Math.min(tail,head),floorY-line*1.1,Math.abs(head-tail),2.2*line);
-      fleck(head,floorY,16*SU,9*SU+line*2,a.tint,2,power);
-     }else{
-      c.beginPath();
-      for(let j=0;j<=30;j++){
-       const u=(j-15)/15,dx=reach+u*46*SU,px=x+sign*Math.max(dx,0);
-       const py=floorY-SU*16*(1-f)*Math.exp(-u*u*5.3)*Math.cos(u*6.3)*clamp(dx/(25*SU));
-       if(j)c.lineTo(px,py);else c.moveTo(px,py);
+    const period=dur*(.81+.27*fxRand(v.seed,0,55));
+    const last=rail==='silk'?0:Math.floor(Math.min(age,a.e-a.s)/period);
+    for(let cycle=Math.max(0,last-1);cycle<=last;cycle++){
+     const born=cycle*period,clock=(age-born)/dur;
+     if(clock<0||clock>=1)continue;
+     const power=railAlpha*(.54+a.v/160)*(1-clock)**1.65*(cycle?.38*smooth(clock/.17):1);
+     if(rail==='silk'){
+      fleck(x,floorY,SU*(49+122*clock)*(.70+.30*v.spread),line*2.8,a.tint,2,power*.79);continue;
+     }
+     for(const sign of [-1,1]){
+      const pace=(.82+.32*fxRand(v.seed,cycle,sign+57))*(1+sign*v.drift*.18);
+      const reach=SU*(6+(cycle?106:187)*pace*(1-(1-clock)**1.42)),head=x+sign*reach;
+      if(rail==='comet'){
+       const tail=head-sign*Math.min(reach,SU*69*v.spread);
+       c.fillStyle=gradient(c,tail,0,head,0,[[0,ink(a.shade,0)],[.87,ink(mix(a.shade,white,.7),power)],[1,ink(white,power)]]);
+       c.fillRect(Math.min(tail,head),floorY-line*1.1,Math.abs(head-tail),2.2*line);
+       fleck(head,floorY,16*SU,9*SU+line*2,a.tint,2,power);
+      }else{
+       c.beginPath();
+       for(let j=0;j<=30;j++){
+        const u=(j-15)/15,dx=reach+u*46*SU,px=x+sign*Math.max(dx,0);
+        const py=floorY-SU*16*v.height*(1-clock)*Math.exp(-u*u*5.3)*Math.cos(u*6.3*v.twist)*clamp(dx/(25*SU));
+        if(j)c.lineTo(px,py);else c.moveTo(px,py);
+       }
+       c.lineWidth=line*2.6;c.strokeStyle=ink(a.shade,power*.47);c.stroke();
+       c.lineWidth=line*.81;c.strokeStyle=ink(mix(a.shade,white,.66),power);c.stroke();
       }
-      c.lineWidth=line*2.6;c.strokeStyle=ink(a.shade,power*.47);c.stroke();
-      c.lineWidth=line*.81;c.strokeStyle=ink(mix(a.shade,white,.66),power);c.stroke();
      }
     }
    }
@@ -399,12 +497,19 @@ function createScene(canvas,score,o,bg){
    for(const q of keys)if(q.b&&(on.has(q.k)||on.has(q.k-1)||on.has(q.k+1)))keyPaint(c,q,on.get(q.k));
    c.restore();
   }
-  strike(t,a0,a1);
-  c.save();c.globalCompositeOperation='screen';c.lineJoin='round';c.lineCap='round';
-  for(let i=a0;i<a1;i++){
-   const a=notes[i];if(!a.key||a.s>t)continue;
-   hit(a,t-a.s,t);
+  // At most one sustained emitter per physical key, plus the latest 48
+  // fading releases, even when tracks duplicate or rapidly retrigger notes.
+  const emitters=Array.from(on.values()),end=upper(notes,t);
+  let tails=0;
+  for(let i=end-1;i>=a0&&tails<48;i--){
+   const a=notes[i];
+   if(a.e>=t||!a.key||t-a.e>Math.max(.96,trail*a.voice.life))continue;
+   emitters.push(a);tails++;
   }
+  strike(t,emitters);
+  c.save();c.globalCompositeOperation='screen';c.lineJoin='round';c.lineCap='round';
+  const cap=Math.min(74,Math.floor(1280/Math.max(1,emitters.length)));
+  for(const a of emitters)hit(a,t,cap);
   c.restore();
   if(caption){
    const textSize=Math.max(14,33*scale);c.textAlign='left';c.font='500 '+textSize+'px Book, Georgia, serif';
