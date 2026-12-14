@@ -258,7 +258,7 @@ function createScene(canvas,score,o,bg){
   }
   c.globalAlpha=clamp(alpha);c.drawImage(img,x-sx,y-sy,sx*2,sy*2);c.globalAlpha=1;
  }
- const impact=o.impact||'ribbon',strength=o.sparks/100,SU=Math.max(.48,scale);
+ const impact=o.impact||'mist',strength=o.sparks/100,SU=Math.max(.48,scale);
  const tau=Math.PI*2;
  const smooth=v=>{const x=clamp(v);return x*x*(3-2*x)};
  const riseAt=p=>1-(1-clamp(p))**1.85;
@@ -310,42 +310,133 @@ function createScene(canvas,score,o,bg){
    return;
   }
 
-  const ribbon=impact==='ribbon',mist=impact==='mist';
-  const count=clamp(Math.round((ribbon?57:mist?54:47)*amp*v.density*detail),9,74);
-  // Different angular velocities keep even a very long note in motion.
-  // Both the dust and the filament sample the same moving flow field.
-  const strands=[];
-  if(ribbon){
-   const tip=riseAt(age/(life*.75)),tail=riseAt(release/life);
-   const lean=drift*1.17+unit*.35*Math.sin(age*1.63+v.phase);
-   const side=fxRand(seed,0,11)<.5?-1:1;
-   for(let j=0;j<2;j++){
-    const sign=j?-side:side,phi=v.phase+j*2.63+age*(1.32+.66*v.twist)+.47*Math.sin(age*1.81+v.phase);
-    const height=rise*(j?.61+.36*fxRand(seed,0,9):1)*(.97+.048*Math.sin(age*2.41+phi*.3));
-    const anchor=unit*sign*(a.key.b?.39:.54);
-    // Bend around the bright bar so that a held white key cannot mask both
-    // streams. The soft lateral bias vanishes as the lifted wisps disperse.
-    const bias=after*unit*sign*.25;
-    const at=u=>x+anchor+bias*Math.sin(u*2.52)+lean*u+sign*spread*(u*.53+(.18+u*.50)*Math.sin(u*(4.1+3.61*v.twist)+phi)-.18*Math.sin(phi));
-    strands.push({at,height});
-    if(tip-tail<.008)continue;
-    const grad=c.createLinearGradient(0,floorY-tail*height,0,floorY-tip*height);
-    const light=amp*after*clamp((tip-tail)*5)*(.85*breath+.80*attack)*(j?.83:1);
-    grad.addColorStop(0,ink(a.shade,0));grad.addColorStop(.15,ink(a.shade,light*.87));
-    grad.addColorStop(.50,ink(mix(a.shade,white,.68),light*.84));
-    grad.addColorStop(.82,ink(mix(a.shade,white,.33),light*.57));grad.addColorStop(1,ink(a.shade,0));
-    c.beginPath();
-    for(let k=0;k<=24;k++){
-     const u=lerp(tail,tip,k/24),px=at(u),py=floorY-height*u;
-     if(k)c.lineTo(px,py);else c.moveTo(px,py);
-    }
-    c.strokeStyle=grad;
-    for(const [line,opa] of [[11,.145],[4.5,.26],[1.24,.96]]){
-     c.lineWidth=line*SU*(.78+.26*v.size);c.globalAlpha=opa;c.stroke();
+  if(impact==='shafts'){
+   // Fine columns rising from the key, with soft shafts behind them. Their
+   // individual phases breathe independently; there is no texture animation.
+   const up=riseAt(age/(.47*life)),drain=smooth(release/life);
+   const beams=Math.max(3,Math.min(cap,Math.round((8+5*v.density)*detail)));
+   const horizon=amp*after*(.82*breath+.24*attack);
+   for(let i=0;i<beams;i++){
+    const p=fxRand(seed,i,93),z=fxRand(seed,i,94),s=fxRand(seed,i,95);
+    const sign=(i%2)?1:-1,tilt=drift*.43+sign*unit*(.11+.32*z);
+    const foot=x+sign*unit*(.21+.76*p);
+    const wave=.78+.22*Math.sin(age*(2.15+1.06*p)+tau*s);
+    const height=rise*up*(.47+.94*z)*wave;
+    if(height<.75)continue;
+    const top=foot+tilt*up,baseY=floorY-drain*height*.56;
+    const light=horizon*(.38+.65*wave)*(.38+.62*s);
+    const shade=c.createLinearGradient(foot,baseY,top,floorY-height);
+    shade.addColorStop(0,ink(mix(a.shade,white,.62),light*.88));
+    shade.addColorStop(.23,ink(mix(a.shade,white,.21),light*.66));
+    shade.addColorStop(.62,ink(a.shade,light*.26));shade.addColorStop(1,ink(a.shade,0));
+    c.beginPath();c.moveTo(foot,baseY);c.lineTo(top,floorY-height);c.strokeStyle=shade;
+    for(const [sz,opacity] of [[12,.12],[4,.28],[1,1]]){
+     c.lineWidth=SU*sz*(.46+.76*p);c.globalAlpha=opacity;c.stroke();
     }
     c.globalAlpha=1;
    }
+   return;
   }
+  if(impact!=='mist'){
+   // Each particle travels independently. Dust and sparks use round, sub-key
+   // specks only: no ribbon, path connecting particles, or elongated sprite.
+   const spark=impact==='spark',driftDust=impact==='ribbon',pearl=impact==='pearl';
+   const limit=Math.ceil(cap*(spark?2.65:driftDust?1.76:pearl?.27:.35));
+   const count=clamp(Math.round((spark?172:driftDust?110:pearl?13:19)*amp*v.density*detail),Math.min(limit,pearl?4:7),limit);
+   const dots=Array.from({length:8},()=>[]);
+   const flecks=driftDust||spark;
+   function particle(serial,p,weight){
+    if(p<=0||p>=1||weight<.004)return;
+    const a1=fxRand(seed,serial,31),a2=fxRand(seed,serial,32),a3=fxRand(seed,serial,33);
+    const az=fxRand(seed,serial,34),phase=fxRand(seed,serial,35)*tau,hue=fxRand(seed,serial,36);
+    const side=a2<.5?-1:1,dx=(a2-.5)*2;
+    const brightness=weight*smooth(p/.065)*Math.pow(1-p,spark?1.25:.89);
+    const edge=x+side*unit*(.23+.44*az);
+    if(flecks){
+     let px,y,r,alpha;
+     if(spark){
+      // Fast, fine ballistic dust. A weak gravity term rounds off the last
+      // portion of flight; opacity and size both fall continuously.
+      const u=1-(1-p)**2.9;
+      px=edge+(dx*spread*(.55+1.17*a3)+drift*.38)*u+SU*2.5*Math.sin(p*4+phase);
+      y=floorY-1-rise*(.20+.65*a1)*(u-.21*p*p);
+      r=Math.max(.37,SU*(.32+.61*hue)*(.84+.16*v.size)*(1-.56*p));
+      alpha=brightness*(.75+.65*a3)*(.93+.07*Math.sin(p*12+phase));
+     }else{
+      // Loosely drifting motes: birth, rise, horizontal wandering and
+      // lifetime are unrelated across particles, even within one note.
+      const u=p*(1.41-.41*p);
+      px=edge+u*(dx*spread*(.65+1.07*az)+drift*.75)+unit*(.10+.29*a3)*Math.sin(phase+p*(2.3+3.1*hue));
+      y=floorY-1-rise*(.32+.96*a1)*u;
+      r=Math.max(.45,SU*(.41+1.13*a3*a3)*(.80+.20*v.size)*(1-.40*p));
+      alpha=brightness*(.95+.3*hue)*(.76+.24*Math.cos(phase+6*p));
+      if(hue>.67)fleck(px,y,3.15*r,3.15*r,tint,1,alpha*.6);
+     }
+     const bin=Math.round(clamp(alpha)*8)-1;
+     if(bin>=0)dots[bin].push(px,y,r);
+     return;
+    }
+    if(pearl){
+     const u=riseAt(p),px=edge+u*(drift*.68+dx*spread*1.13)+Math.sin(phase+p*5)*unit*.27;
+     const y=floorY-rise*(.43+.80*a1)*u;
+     const r=Math.max(1,SU*(1.5+4.1*hue*hue)*(.66+.38*v.size)*(.76+.49*u));
+     fleck(px,y,1.65*r,1.65*r,tint,0,brightness*.47);
+     c.lineWidth=Math.max(.45,SU*.81);
+     c.strokeStyle=ink(mix(a.shade,white,.43),brightness*.73);
+     c.beginPath();c.arc(px,y,r,0,tau);c.stroke();
+     c.lineWidth=Math.max(.55,SU*1.16);c.strokeStyle=ink(white,brightness*.92);
+     c.beginPath();c.arc(px,y,r*.84,3.52,4.31+hue*.31);c.stroke();
+    }else{
+     // Short, independently launched tapered strokes follow parabolic paths.
+     const progress=1-(1-p)**2.33;
+     const dx=side*spread*(.59+1.43*a3)+drift*.67;
+     const dy=rise*(.42+.71*a1);
+     const px=edge+progress*dx,y=floorY-progress*dy+dy*p*p*.28;
+     const q=Math.max(0,p-(.039+.063*az)*(1-p*.68)),tail=1-(1-q)**2.33;
+     const tx=edge+dx*tail,ty=floorY-dy*tail+dy*q*q*.28;
+     if(Math.abs(tx-px)+Math.abs(ty-y)<.18)return;
+     const color=c.createLinearGradient(tx,ty,px,y);
+     color.addColorStop(0,ink(a.shade,0));color.addColorStop(.64,ink(a.shade,brightness*.77));
+     color.addColorStop(1,ink(mix(a.shade,white,.95),brightness));
+     c.strokeStyle=color;c.lineWidth=Math.max(.54,SU*(.8+hue*.74));
+     c.beginPath();c.moveTo(tx,ty);c.lineTo(px,y);c.stroke();
+     const m=SU*(2.4+1.66*hue);fleck(px,y,m,m,tint,2,brightness);
+    }
+   }
+   const lifespan=life*(spark?.61:driftDust?.99:pearl?.93:.76);
+   if(age<lifespan){
+    const burst=Math.round(count*(spark?1:.82));
+    for(let i=0;i<burst;i++){
+     const delay=lifespan*.112*fxRand(seed,i,2),dur=lifespan*(.58+.30*fxRand(seed,i,3));
+     particle(i,(age-delay)/dur,amp*(spark?1.67:1.35));
+    }
+   }
+   const start=Math.min(.09,lifespan*.10);
+   if(held>start&&age>start){
+    for(let i=0;i<count;i++){
+     const span=lifespan*(.58+.40*fxRand(seed,i,21)),offset=start+span*fxRand(seed,i,22);
+     if(age<offset)continue;
+     const gen=Math.floor((age-offset)/span),birth=offset+gen*span;
+     if(birth>held)continue;
+     const serial=(gen+1)*256+i;
+     const level=amp*(.89+.29*fxRand(seed,serial,23))*smooth((birth-start)/Math.min(.17,lifespan*.20));
+     particle(serial,(age-birth)/span,level*(spark?1.34:1));
+    }
+   }
+   if(flecks)for(let i=0;i<8;i++){
+    const group=dots[i];if(!group.length)continue;
+    c.fillStyle=ink(mix(a.shade,white,spark?.61+.04*i:.31+.082*i),(i+1)/8);c.beginPath();
+    for(let k=0;k<group.length;k+=3){
+     const px=group[k],py=group[k+1],r=group[k+2];c.moveTo(px+r,py);c.arc(px,py,r,0,tau);
+    }
+    c.fill();
+   }
+   return;
+  }
+  // Preserve the original star mist exactly: same hash lanes, gain, density,
+  // twinkle and envelopes, independent of the new dust and spark emitters.
+  const mist=true;
+  const count=clamp(Math.round(54*amp*v.density*detail),9,74);
   // Each lane carries *one* live particle at most. Generations are computed
   // directly, even after a seek ten minutes into a note. An initial transient
   // is independent of the ongoing, phase-staggered lower-energy stream.
@@ -354,12 +445,7 @@ function createScene(canvas,score,o,bg){
    const b=fxRand(seed,serial,15),j=fxRand(seed,serial,16),d=fxRand(seed,serial,17),q=fxRand(seed,serial,18);
    const u=riseAt(p),fade=amplitude*smooth(p/.10)*(1-p)**.94;
    const r=Math.max(1.52,SU*(1.93+3.85*d)*(.32+.73*v.size)*(1-p*.34));
-   if(ribbon){
-    const path=strands[q<.57?0:1],v0=u*(.56+.48*b);
-    const px=path.at(v0)+spread*(j-.5)*(.25+v0*.81);
-    const py=floorY-v0*path.height;
-    fleck(px,py,r,r*1.16,tint,q>.22?2:1,fade*(.84+.16*Math.sin(p*13+j*tau)));
-   }else{
+   {
     const side=j>.5?1:-1,accel=mist?u:1-(1-p)**2.45;
     const x1=x+side*unit*.45+drift*accel+(j-.5)*spread*(.55+accel*(mist?3.1:2.84))+Math.sin(p*6*v.twist+q*tau)*unit*(mist?.38:.115);
     const y=floorY-SU*1.4-rise*accel*(.23+(mist?.94:.68)*b);
@@ -389,64 +475,99 @@ function createScene(canvas,score,o,bg){
    mote(serial,(age-birth)/span,gain);
   }
  }
- const rail=o.rail||'silk',railAlpha=(o.railIntensity??77)/100,line=Math.max(.38,SU*(o.railWidth??1.7));
- const smoothLine=gradient(c,0,0,w,0,[[0,ink(mix(left,white,.45))],[.55,ink(mix(tone,white,.75))],[1,ink(mix(right,white,.45))]]);
- const hazeH=SU*11+line*6;
- const haze=gradient(c,0,floorY-hazeH,0,floorY+hazeH,[[0,ink(tone,0)],[.30,ink(tone,.05)],[.42,ink(tone,.23)],[.50,ink(tone,.56)],[.58,ink(tone,.23)],[.7,ink(tone,.05)],[1,ink(tone,0)]]);
- function strike(t,emitters){
-  if(rail==='off'||railAlpha<=0)return;
-  c.save();c.globalAlpha=clamp(railAlpha);
-  if(rail!=='hairline'){c.fillStyle=haze;c.fillRect(0,floorY-hazeH,w,2*hazeH)}
-  const prism=rail==='prism';
-  c.fillStyle=smoothLine;c.fillRect(0,floorY-line*.5,w,line);
-  if(prism){
-   const gap=3*SU+1.7*line;
-   c.fillStyle=gradient(c,0,0,w,0,[[0,ink(right,.43)],[.35,ink(left,.98)],[.7,ink(right,.93)],[1,ink(left,.48)]]);
-   c.fillRect(0,floorY-gap,w,Math.max(.62,line*.76));
-   c.globalAlpha=railAlpha*.11;c.fillRect(0,floorY-gap,w,gap);
+ // Ambient divider: its inputs are the clock, palette and visual controls only.
+ // All offsets are analytic, so a seek or a different export FPS cannot reset it.
+ const strike=(()=>{
+  const rail=o.rail||'silk',alpha=clamp((o.railIntensity??77)/100);
+  if(rail==='off'||!alpha)return ()=>{};
+  const line=Math.max(.38,SU*(o.railWidth??1.7)),rate=clamp((o.railFlow??100)/100,0,2);
+  const unit=Math.max(.26,scale),rim=unit*1.6+line,beam=SU*11+line*6;
+  const edge=gradient(c,0,0,w,0,[[0,ink(mix(left,white,.45))],[.55,ink(mix(tone,white,.75))],[1,ink(mix(right,white,.45))]]);
+  const haze=gradient(c,0,floorY-beam,0,floorY+beam,[[0,ink(tone,0)],[.30,ink(tone,.05)],[.42,ink(tone,.23)],[.5,ink(tone,.56)],[.58,ink(tone,.23)],[.70,ink(tone,.05)],[1,ink(tone,0)]]);
+  // The broad silk sheen and the narrow pearly reflections move in counterpoint.
+  function silk(s){
+   for(let i=0;i<5;i++){
+    const z=.5+.43*Math.cos(i*2.43+s*.39),u=(i+.47)/5+.096*Math.sin(s*.35+i*2.18)+.027*Math.sin(s*.84-i);
+    const x=w*u,tint=3+i*4;
+    fleck(x,floorY,w*(.107+.043*z),rim*(3.6+z),tint,0,alpha*(.3+.14*z));
+    fleck(x,floorY,w*(.057+.028*z),rim*(1.5+.25*z),tint,2,alpha*(.49+.35*z));
+   }
   }
-  c.globalAlpha=1;c.globalCompositeOperation='screen';
-  if(rail==='ripple'||rail==='comet'||rail==='silk'){
-   for(const a of emitters){
-    const v=a.voice,age=t-a.s,dur=.76*v.life,x=a.key.x;
-    if(rail==='silk'){
-     const still=1-smooth(Math.max(0,t-a.e)/.42);
-     const shimmer=still*railAlpha*(.21+.12*Math.sin(v.phase+age*(2.5+v.twist)));
-     fleck(x,floorY,SU*43*v.spread,line*2.6,a.tint,2,shimmer);
-    }
-    const period=dur*(.81+.27*fxRand(v.seed,0,55));
-    const last=rail==='silk'?0:Math.floor(Math.min(age,a.e-a.s)/period);
-    for(let cycle=Math.max(0,last-1);cycle<=last;cycle++){
-     const born=cycle*period,clock=(age-born)/dur;
-     if(clock<0||clock>=1)continue;
-     const power=railAlpha*(.54+a.v/160)*(1-clock)**1.65*(cycle?.38*smooth(clock/.17):1);
-     if(rail==='silk'){
-      fleck(x,floorY,SU*(49+122*clock)*(.70+.30*v.spread),line*2.8,a.tint,2,power*.79);continue;
-     }
-     for(const sign of [-1,1]){
-      const pace=(.82+.32*fxRand(v.seed,cycle,sign+57))*(1+sign*v.drift*.18);
-      const reach=SU*(6+(cycle?106:187)*pace*(1-(1-clock)**1.42)),head=x+sign*reach;
-      if(rail==='comet'){
-       const tail=head-sign*Math.min(reach,SU*69*v.spread);
-       c.fillStyle=gradient(c,tail,0,head,0,[[0,ink(a.shade,0)],[.87,ink(mix(a.shade,white,.7),power)],[1,ink(white,power)]]);
-       c.fillRect(Math.min(tail,head),floorY-line*1.1,Math.abs(head-tail),2.2*line);
-       fleck(head,floorY,16*SU,9*SU+line*2,a.tint,2,power);
-      }else{
-       c.beginPath();
-       for(let j=0;j<=30;j++){
-        const u=(j-15)/15,dx=reach+u*46*SU,px=x+sign*Math.max(dx,0);
-        const py=floorY-SU*16*v.height*(1-clock)*Math.exp(-u*u*5.3)*Math.cos(u*6.3*v.twist)*clamp(dx/(25*SU));
-        if(j)c.lineTo(px,py);else c.moveTo(px,py);
-       }
-       c.lineWidth=line*2.6;c.strokeStyle=ink(a.shade,power*.47);c.stroke();
-       c.lineWidth=line*.81;c.strokeStyle=ink(mix(a.shade,white,.66),power);c.stroke();
-      }
+  // Bake two horizontally seamless bands of light. During playback each costs
+  // one cropped blit, including at 4K. No full-canvas blur or pixel readback.
+  function curtain(j){
+   const W=640,H=60,can=surface(W*2,H),cc=can.getContext('2d');
+   const texture=cc.createImageData(W*2,H),data=texture.data;
+   for(let i=0;i<W;i++){
+    const p=tau*i/W,t=p+1.54*j,warp=2.4*Math.sin(3*t)+1.6*Math.sin(5*t);
+    const fold=.5+.26*Math.cos(3*t+warp*.34)+.24*Math.sin(7*t+warp*.28);
+    const light=.38+.62*(.5+.5*Math.cos(2*t-1.2*Math.sin(4*t)));
+    const filament=.74+.16*Math.sin(53*t+warp*4)+.1*Math.cos(109*t+warp*7);
+    const col=mix(mix(left,right,.5+.5*Math.cos(t+j)),white,j?.24:.055);
+    const bottom=.04+.22*fold,rise=.14+.26*(1-fold);
+    for(let y=0;y<H;y++){
+     const v=1-y/H,d=v-bottom;
+     const fade=d<0?Math.exp(-d*d*180):Math.exp(-d/rise)*(1-v*v);
+     const a=Math.round(255*light*fade*(.61*filament+.19*Math.exp(-d*d*480)));
+     const offset=(y*2*W+i)*4;
+     for(const idx of [offset,offset+4*W]){
+      data[idx]=col[0];data[idx+1]=col[1];data[idx+2]=col[2];data[idx+3]=a;
      }
     }
    }
+   cc.putImageData(texture,0,0);
+   return can;
   }
-  c.restore();
- }
+  const curtains=rail==='aurora'?[curtain(0),curtain(1)]:null;
+  function aurora(s){
+   for(let j=0;j<2;j++){
+    const f=s*(j?-.021:.013)+.36*j,H=(44*unit+line*3)*(j?.64:1.1)*(1+.08*Math.sin(s*.57+j*2.4));
+    c.globalAlpha=alpha*(j?.82:1);
+    c.drawImage(curtains[j],(f-Math.floor(f))*640,0,640,60,0,floorY-H,w,H);
+   }
+  }
+  const laces=rail==='filigree'?[.25,.77,.42].map(d=>gradient(c,0,0,w,0,
+   [[0,ink(mix(left,white,d),.71)],[.26,ink(mix(tone,white,1-d),.96)],[.62,ink(mix(right,white,d),.58)],[1,ink(mix(tone,white,1-d),.91)]])):null;
+  function filigree(s){
+   const amp=12.5*unit+line*1.3;
+   for(let j=0;j<3;j++){
+    const a=j*tau/3;
+    c.beginPath();
+    for(let k=0;k<=160;k++){
+     const u=k/160,b=u*tau;
+     const weave=3.2*b+.78*Math.sin(1.6*b+s*.32)-s*.91;
+     const drift=.53+.33*Math.sin(weave+a)+.13*Math.cos(5.2*b+a*1.6+s*.62);
+     const y=floorY-amp*drift;
+     if(k)c.lineTo(w*u,y);else c.moveTo(0,y);
+    }
+    c.strokeStyle=laces[j];c.lineWidth=unit*3+line;c.globalAlpha=alpha*.135;c.stroke();
+    c.lineWidth=Math.max(.48,unit*.49+line*(j===1?.37:.22));c.globalAlpha=alpha*(j===1?.95:.73);c.stroke();
+   }
+  }
+  const motes=rail==='dust'?Array.from({length:112},(_,i)=>{
+   const u=(i+rnd(i*29+17))/112,z=rnd(i*31+712);
+   return {u,z,p:rnd(i*37+267)*tau,h:Math.pow(rnd(i*41+12),2),tint:Math.round(24*u),radius:Math.max(.88,unit*(1.1+2.28*z*z)+.26*line)};
+  }):null;
+  function dust(s){
+   for(const m of motes){
+    const theta=m.p+s*(.33+m.z*.62),shine=.5+.5*Math.sin(m.p*2.75+s*(.51+m.h*1.5));
+    const x=w*(m.u+.014*Math.sin(theta)),y=floorY-rim*.54-(22*unit+line*2)*m.h*(.74+.24*Math.cos(theta));
+    const a=alpha*(.26+.71*shine)*(.63+.55*m.z);
+    if(m.z>.78)fleck(x,y,m.radius*3.6,m.radius*3.6,m.tint,0,a*.38);
+    fleck(x,y,m.radius,m.radius,m.tint,m.z>.31?2:1,a);
+   }
+  }
+  const decor=rail==='aurora'?aurora:rail==='filigree'?filigree:rail==='dust'?dust:silk;
+  return t=>{
+   c.save();c.globalAlpha=alpha;
+   c.fillStyle=haze;c.fillRect(0,floorY-beam,w,2*beam);
+   c.fillStyle=edge;c.fillRect(0,floorY-line*.5,w,line);
+   c.globalAlpha=1;c.globalCompositeOperation='screen';decor(t*rate);
+   c.restore();
+  };
+ })();
+
+
  const caption=o.titleOn&&o.caption?.trim();let lastFrame=-1;
  return function paint(t){
   if(bg){
@@ -506,7 +627,7 @@ function createScene(canvas,score,o,bg){
    if(a.e>=t||!a.key||t-a.e>Math.max(.96,trail*a.voice.life))continue;
    emitters.push(a);tails++;
   }
-  strike(t,emitters);
+  strike(t);
   c.save();c.globalCompositeOperation='screen';c.lineJoin='round';c.lineCap='round';
   const cap=Math.min(74,Math.floor(1280/Math.max(1,emitters.length)));
   for(const a of emitters)hit(a,t,cap);

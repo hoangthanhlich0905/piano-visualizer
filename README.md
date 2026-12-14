@@ -1,10 +1,10 @@
 # Nocturne · Piano Visualizer
 
-Mở MIDI để xem các nốt rơi xuống bàn phím, nghe tiếng piano lấy mẫu và xuất thành video. Trang này chạy hoàn toàn phía trình duyệt, không cần máy chủ xử lý, API, tài khoản hay cài gói phụ thuộc. MIDI, ảnh và video bạn mở từ thiết bị không được ứng dụng gửi đi.
+Mở MIDI để xem các nốt rơi xuống bàn phím, nghe tiếng đàn tổng hợp và xuất thành video. Trang này chạy hoàn toàn phía trình duyệt, không cần máy chủ xử lý, API, tài khoản hay cài gói phụ thuộc. MIDI, ảnh và video bạn mở từ thiết bị không được ứng dụng gửi đi.
 
 ## Cập nhật trang đang chạy
 
-Nếu đã cài Nocturne và nhận ZIP **bản cập nhật**, giải nén rồi ghi đè sáu tệp `index.html`, `style.css`, `app.js`, `scene.js`, `video.js`, `README.md` tại đúng thư mục cũ. Commit cả sáu tệp cùng lúc. Không xóa `piano.js`, `mark.svg` hoặc bất kỳ thư mục nào của bản đầy đủ. ZIP cập nhật không chạy độc lập. Khi Pages triển khai xong, tải lại trang. Trong **Bố cục**, mục đầu tiên phải là **16:9 · YouTube**.
+ZIP **Nocturne-Light-FX** là bản cập nhật, không chạy độc lập. Dùng trên trang Nocturne đã có bản nâng cấp xuất video 2K/4K và bản Sustain FX. Giải nén, ghi đè đúng sáu tệp `index.html`, `style.css`, `app.js`, `scene.js`, `piano.js`, `README.md` vào thư mục cũ và commit cùng lúc. Giữ nguyên `video.js`, `mark.svg` và các thư mục có sẵn. Khi Pages triển khai xong, tải lại trang. Bên dưới khung xem sẽ có mục **Piano cơ bản**. Các tệp tiếng đàn cũ có thể để nguyên trên máy chủ, bản này không tải chúng.
 
 ## Đưa bản đầy đủ lên GitHub Pages
 
@@ -15,16 +15,17 @@ Nếu đã cài Nocturne và nhận ZIP **bản cập nhật**, giải nén rồ
 
 ## Tạo video đầu tiên
 
-- **Mở MIDI** hoặc thả tệp `.mid` / `.midi` vào trang. Nếu chưa có MIDI, nhấn nút phát để nghe bản mẫu **Mây ngâu**. Lần đầu phát, trang tải bộ tiếng đàn từ chính trang web và dựng âm thanh trong bộ nhớ.
+- **Mở MIDI** hoặc thả tệp `.mid` / `.midi` vào trang. Nếu chưa có MIDI, nhấn nút phát để nghe bản mẫu **Mây ngâu**.
+- **Tiếng đàn** dưới khung xem: **Piano cơ bản** được chọn sẵn. Có thể đổi sang **Piano nỉ**, **Piano điện** hoặc **Chuông pha lê**. Trình phát bắt đầu ngay khi có khối âm đầu, không chờ dựng hết bài và không tải bộ mẫu âm thanh. Nếu bản MIDI có khoảng nghỉ đầu bài, khoảng nghỉ đó được giữ nguyên.
 - **Màu sắc**: thử **Băng lam** với lõi trắng xanh, chọn bảng màu khác hoặc tự đặt hai đầu màu. Có thể phân màu theo cao độ, hai vùng phím (ngăn ở C4), track, kênh MIDI hoặc lực đánh. Hai vùng phím không phải là nhận diện tay trái/phải tự động.
 - **Hiệu ứng → Nốt rơi**: quầng sáng mềm ôm theo viền từng nốt. Chỉnh quầng sáng, độ sáng của lõi và độ rộng riêng. Tốc độ rơi chỉ thay đổi quãng thời gian nhìn thấy trước, không đổi tempo.
-- **Khi chạm phím**: chọn Dải bụi sáng để hạt sáng uốn theo các sợi lượn, Sương sao để có ánh lấp lánh dịu, Xung tròn để tạo vòng sáng lan ra hoặc Tia lửa. Tùy chỉnh cường độ và thời gian tan. Chọn Tắt để chỉ giữ màu phím đang nhấn.
-- **Vạch ngang**: Lụa sáng phản chiếu mỗi lần nhấn, Gợn sóng và Sao băng chạy sang hai bên, Viền đôi và Nét đơn giữ khung hình tĩnh hơn. Có thể tắt vạch, chỉnh độ sáng hoặc độ dày. Độ dày tính theo khung tham chiếu 1280 × 720, tự tăng giảm cùng độ phân giải.
+- **Khi chạm phím**: mặc định **Sương sao**. **Tia lửa** tung bụi sáng mịn, **Dải bụi sáng** cho các hạt trôi rời, **Xung tròn** tạo vòng lan. Thử **Chùm sáng**, **Bọt pha lê** và **Vệt sao** để đổi hình dáng và chuyển động. Mỗi nốt có biến thể riêng, tiếp tục phát hiệu ứng khi được giữ và tan dần sau lúc nhả. Chỉnh cường độ và thời gian tan, hoặc chọn **Tắt**.
+- **Vạch ngang**: chọn **Lụa sáng**, **Cực quang**, **Tơ giao thoa**, **Dải tinh tú** hoặc **Tắt**. Vạch chuyển động độc lập theo thời gian, không giật theo phím. Đặt **Tốc độ chuyển động** về 0% để giữ tĩnh. Độ dày tính theo khung tham chiếu 1280 × 720, tự tăng giảm cùng độ phân giải.
 - **Không gian**: chỉnh mật độ sao, bật/tắt vạch dọc hoặc quầng sáng nền. Khi dùng ảnh/video, quầng sáng nền mặc định được thay thế. Tắt cả sao và vạch dọc để giữ nền sạch.
 - **Nền**: chọn ảnh hoặc video cục bộ. Dùng **Lấp đầy** để phủ kín khung, **Hiện toàn cảnh** để giữ đủ ảnh, rồi điều chỉnh vị trí, phóng to, độ tối và độ mờ. Để dễ đọc trên nền sáng, thử độ tối 65%, độ mờ 3–6 px. Video nền phát lặp, có thể đặt thời điểm bắt đầu và luôn tắt tiếng. MP4 H.264 và WebM là những lựa chọn nên thử; khả năng đọc phụ thuộc trình duyệt. Nền tùy chọn thay thế cảnh đồi và quầng sáng mặc định.
 - **Bố cục**: mặc định 16:9 YouTube, có thể đổi sang 21:9 điện ảnh, 9:16 dọc hoặc 1:1 vuông. Chọn toàn bộ 88 phím hoặc **Vừa bản nhạc** để phóng lớn vùng đang chơi. Có thể ẩn bàn phím, chỉnh chiều cao, bật nhãn Đô, chỉ báo pedal và tiêu đề. Mặc định không ghi tên bản nhạc, logo hay giao diện vào video.
 - Nhấn nút phát hoặc chạm vào khung hình để phát/tạm dừng. Có thể tua bằng thanh thời gian. Khi không nhập dữ liệu, dùng phím cách để phát/tạm dừng, mũi tên trái hoặc phải để nhảy 5 giây.
-- Chọn **Xuất video → Tạo video → Tải video**. Để kiểm tra nhanh, bật **Chỉ xuất một đoạn**, nhập thời gian đầu/cuối theo giây. Thanh âm lượng của trình phát chỉ ảnh hưởng khi nghe thử. Muốn xuất không tiếng, tắt **Tiếng piano** trong hộp xuất.
+- Chọn **Xuất video → Tạo video → Tải video**. Để kiểm tra nhanh, bật **Chỉ xuất một đoạn**, nhập thời gian đầu/cuối theo giây. Thanh âm lượng của trình phát chỉ ảnh hưởng khi nghe thử. Video dùng đúng tiếng đàn đã chọn. Muốn xuất không tiếng, tắt **Âm thanh** trong hộp xuất.
 - Lưu video trước khi tải lại hoặc đóng trang. Tệp nguồn và cài đặt không được lưu qua lần mở kế tiếp. **Đặt lại** trả các tùy chỉnh về mặc định nhưng không gỡ MIDI hoặc phông nền.
 
 ## Chọn cấu hình
@@ -35,14 +36,15 @@ Nếu đã cài Nocturne và nhận ZIP **bản cập nhật**, giải nén rồ
 - **Ghi thời gian thực**: khi WebCodecs không hỗ trợ và mục tiêu không quá 60 fps, trang thử MediaRecorder. Đây là tốc độ đích, không đảm bảo đủ mọi khung. Giữ tab hiển thị và màn hình bật. Thời gian xuất xấp xỉ độ dài đoạn nhạc. Tối ưu nhất là dùng ảnh nền, hạ còn 30 fps, giảm hiệu ứng hoặc chọn 480p khi máy yếu.
 - Hỗ trợ MP4 (H.264, AAC khi bật tiếng) và WebM (VP8/VP9, Opus khi bật tiếng) tùy trình duyệt. Nếu MP4 bị từ chối hoặc xuất lỗi, chọn **WebM · 720p · 30 fps**. Trình duyệt có thể hỗ trợ xem mà không hỗ trợ mã hóa.
 - Trên điện thoại hãy thử đoạn ngắn trước. Bản dài, 2K/4K, video nền và fps cao cần nhiều RAM. Ở 4K 60 fps, một phút có thể cần khoảng 430 MiB cho tệp xuất, chưa kể bộ nhớ để xử lý. Nếu gặp lỗi, thử 1080p, giảm fps hoặc thay video nền bằng ảnh. Cắt đoạn chỉ giảm dung lượng video: nếu có tiếng, toàn bộ âm thanh bài MIDI vẫn được dựng trong bộ nhớ. Khi thiếu RAM, chia MIDI thành bài ngắn hoặc xuất không tiếng.
-- MIDI chuẩn loại 0/1 dùng PPQ; tối đa 8 MiB, 10 phút nhạc, 65.000 nốt, 256 track, 250.000 sự kiện. Có thêm 3 giây cho âm cuối ngân. Tất cả kênh phát bằng tiếng piano, không giữ nguyên phối khí General MIDI. Nốt ngoài vùng A0–C8 được đổi quãng tám về trong vùng này.
+- MIDI chuẩn loại 0/1 dùng PPQ; tối đa 8 MiB, 10 phút nhạc, 65.000 nốt, 256 track, 250.000 sự kiện. Có thêm 3 giây cho âm cuối ngân. Tất cả kênh dùng chung tiếng đàn đã chọn, không giữ nguyên phối khí General MIDI. Nốt ngoài vùng A0–C8 được đổi quãng tám về trong vùng này.
 - Độ dài thanh nốt theo lúc nhấn/nhả phím; âm ngân có thể kéo dài hơn nhờ sustain. Chỉ báo **PED** lấy giá trị CC64 cao nhất giữa các kênh. Giá trị 64–127 giữ âm đến khi nhả pedal, 1–63 mô phỏng phần ngân ngắn. Cách này không tái tạo hoàn toàn bộ cộng hưởng cơ học của từng cây đàn.
 
 ## Nguồn và giấy phép
 
 Giữ các ghi công và thư mục `licenses/` khi đăng lại trang. Không có quan hệ tài trợ hoặc chứng thực từ các hãng hay tác giả bên dưới.
 
-- **Tiếng đàn**: Yamaha Disklavier Pro, Zenph Studios, Dr. Mikhail Krishtal và cộng sự, thu cho [OLPC](https://wiki.laptop.org/go/Sound_samples) trong bộ mẫu của Dr. Richard Boulanger / cSounds.com. Roberto (FreePats) biên tập **YDP Grand Piano**, 04/08/2016. [Nguồn FreePats](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html) · [bản gốc SF2](https://freepats.zenvoid.org/Piano/YDP-GrandPiano/YDP-GrandPiano-SF2-20160804.tar.bz2) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Phiên bản dùng ở đây giữ 121 mẫu mono và ánh xạ chương trình 0, chuyển sang SF3 nén Ogg Vorbis 44,1 kHz. Bộ dựng âm thanh từ Piano 11 bổ sung không gian stereo, EQ, reverb và cân âm lượng ở 48 kHz.
-- Mẫu ghi công ngắn cho phần mô tả video: “YDP Grand Piano · Zenph Studios / Dr. Mikhail Krishtal et al., OLPC / Dr. Richard Boulanger, Roberto / FreePats. SF3 conversion and stereo processing. https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html · CC BY 3.0 https://creativecommons.org/licenses/by/3.0/”
-- [SpessaSynth Core](https://github.com/spessasus/spessasynth_core) (Apache 2.0), kèm fflate và stb_vorbis. [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) và [webm-muxer](https://github.com/Vanilagy/webm-muxer) của Vanilagy (MIT). Phông Manrope và Newsreader theo SIL Open Font License. Các bản giấy phép nằm trong `licenses/`.
+- **Âm thanh hiện tại**: tổng hợp cục bộ ở 48 kHz, không dùng mẫu thu âm.
+- **Ghi công cho bộ mẫu cũ còn trong bản đầy đủ**: Yamaha Disklavier Pro, Zenph Studios, Dr. Mikhail Krishtal và cộng sự, thu cho [OLPC](https://wiki.laptop.org/go/Sound_samples) trong bộ mẫu của Dr. Richard Boulanger / cSounds.com. Roberto (FreePats) biên tập **YDP Grand Piano**, 04/08/2016. [Nguồn FreePats](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html) · [bản gốc SF2](https://freepats.zenvoid.org/Piano/YDP-GrandPiano/YDP-GrandPiano-SF2-20160804.tar.bz2) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Phiên bản cũ giữ 121 mẫu mono và ánh xạ chương trình 0, chuyển sang SF3 nén Ogg Vorbis 44,1 kHz. Bộ dựng âm thanh từ Piano 11 bổ sung không gian stereo, EQ, reverb và cân âm lượng ở 48 kHz.
+- Mẫu ghi công ngắn chỉ cho video dùng bộ mẫu cũ: “YDP Grand Piano · Zenph Studios / Dr. Mikhail Krishtal et al., OLPC / Dr. Richard Boulanger, Roberto / FreePats. SF3 conversion and stereo processing. https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html · CC BY 3.0 https://creativecommons.org/licenses/by/3.0/”
+- Bộ phát cũ: [SpessaSynth Core](https://github.com/spessasus/spessasynth_core) (Apache 2.0), kèm fflate và stb_vorbis. [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) và [webm-muxer](https://github.com/Vanilagy/webm-muxer) của Vanilagy (MIT). Phông Manrope và Newsreader theo SIL Open Font License. Các bản giấy phép nằm trong `licenses/`.
 - Bài mẫu **Mây ngâu** lấy từ bộ demo Piano 11. Với tác phẩm, MIDI, ảnh hoặc video của bên thứ ba, hãy bảo đảm bạn có quyền sử dụng trước khi công bố.

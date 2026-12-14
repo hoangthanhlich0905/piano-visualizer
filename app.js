@@ -13,7 +13,7 @@ const fxParams=[
  ['thickness','Độ rộng nốt',40,115,100,1,'%']
 ];
 const impactParams=[['sparks','Cường độ',0,140,70,1,'%'],['trail','Thời gian tan',.35,3,1.65,.05,' s']];
-const railParams=[['railIntensity','Độ sáng',0,100,77,1,'%'],['railWidth','Độ dày',.5,6,1.7,.1,' px']];
+const railParams=[['railIntensity','Độ sáng',0,100,77,1,'%'],['railWidth','Độ dày',.5,6,1.7,.1,' px'],['railFlow','Tốc độ chuyển động',0,200,100,1,'%']];
 const skyParams=[['density','Mật độ sao',0,180,70,1,'%']];
 const bgParams=[['dark','Độ tối',0,100,58,1,'%'],['blur','Độ mờ',0,32,2,1,' px'],['zoom','Phóng to',100,260,100,1,'%'],['panX','Vị trí ngang',0,100,50,1,'%'],['panY','Vị trí dọc',0,100,50,1,'%'],['offset','Video bắt đầu từ',0,60,0,.1,' s']];
 const keyParams=[['keyHeight','Chiều cao bàn phím',8,38,22,1,'%']];
@@ -21,7 +21,7 @@ const controls=[...fxParams,...impactParams,...railParams,...skyParams,...bgPara
 const setFields=['left','right','bg','mapping','fit','aspect','range','caption','impact','rail'];
 const boolFields=['stars','grid','aurora','keyboard','octaves','titleOn','pedal'];
 const loading=$('loading'),stageCanvas=$('canvas'),hot=$('toggle'),timeline=$('timeline'),dlg=$('exportBox');
-let score=null,worker=null,scene=null,backdrop=null,playing=false,ctx=null,pcm=null,src=null,monitor=null,time=0,startTime=0,armed=0,building=false,preparing=null,req=null,job=null,doneURL=null,sizing=0,codecToken=0;
+let score=null,worker=null,scene=null,backdrop=null,playing=false,ctx=null,monitor=null,time=0,startTime=0,armed=0,job=null,doneURL=null,sizing=0,codecToken=0;
 const formatTime=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 function notice(text,error=false){$('hint').textContent=text;$('hint').classList.toggle('error',error)}
 function fill(input){input.style.setProperty('--fill',(Number(input.value)-Number(input.min))*100/(input.max-input.min)+'%')}
@@ -128,9 +128,9 @@ function draw(t,exact=false){
  wave();
 }
 function transport(){
- const ok=Boolean(score)&&!building;
+ const ok=Boolean(score);
  for(const id of ['toggle','back','timeline','prefs','export'])$(id).disabled=!ok;
- hot.innerHTML=use(playing?'pause':'play');hot.setAttribute('aria-label',playing?'Tạm dừng':'Phát');
+ hot.innerHTML=use(playing||waiting?'pause':'play');hot.setAttribute('aria-label',playing||waiting?'Tạm dừng':'Phát');
 }
 function volume(){
  if(monitor)monitor.gain.value=+$('volumeLevel').value;
@@ -143,51 +143,140 @@ function enableAudio(){
  }
  return ctx.resume();
 }
-let animation;
+const rate=48000,nodes=new Set(),toneName=()=>$('timbre').selectedOptions[0].textContent;
+let animation,kit=null,soundID=0,waiting=false,unlocked=false,nextPart=0;
+// The worker generates a short first block, then keeps building snapshots
+// in the background. The monitor never waits for the whole piece to finish.
+function warm(){
+ const timbre=$('timbre').value;
+ if(kit?.timbre===timbre)return kit;
+ if(!worker||!score)throw Error('Hãy mở lại tệp MIDI rồi thử lần nữa.');
+ kit={id:++soundID,timbre,parts:[],through:0,length:Math.ceil(score.duration*rate),ready:false};
+ worker.postMessage({action:'audio',progressive:true,id:kit.id,timbre});
+ return kit;
+}
+function clearPCM(message='Đã dừng tạo âm thanh.'){
+ kit?.reject?.(Error(message));kit=null;loading.hidden=true;
+}
 function pause(){
- cancelAnimationFrame(animation);
- if(playing){time=Math.min(score.duration,Math.max(0,ctx.currentTime-startTime));playing=false}
- if(src){src.onended=null;try{src.stop()}catch{}src.disconnect();src=null}
+ ++armed;cancelAnimationFrame(animation);
+ if(playing)time=Math.min(score.duration,Math.max(0,ctx.currentTime-startTime));
+ playing=waiting=unlocked=false;loading.hidden=true;
+ for(const s of nodes){s.onended=null;try{s.stop()}catch{}s.disconnect()}
+ nodes.clear();
  if(backdrop?.video)backdrop.el.pause();
  transport();
 }
+function audioPart(p){
+ if(!p.buffer){
+  const b=new AudioBuffer({length:p.end-p.start,numberOfChannels:2,sampleRate:rate});
+  b.copyToChannel(p.L,0);b.copyToChannel(p.R,1);p.buffer=b;p.L=p.R=null;
+ }
+ return p.buffer;
+}
+function queueSound(){
+ if(!playing||!kit)return;
+ while(nextPart<kit.parts.length){
+  const p=kit.parts[nextPart],target=startTime+p.start/rate;
+  if(nodes.size&&target>ctx.currentTime+5)break;
+  nextPart++;
+  const when=Math.max(ctx.currentTime,target,startTime+playOrigin);
+  const offset=Math.max(0,when-target);
+  if(offset*rate>=p.end-p.start)continue;
+  const s=ctx.createBufferSource();s.buffer=audioPart(p);s.connect(monitor);
+  nodes.add(s);
+  s.onended=()=>{
+   if(!nodes.delete(s))return;
+   s.disconnect();
+   if(!playing||!kit)return;
+   if(p.end>=kit.length){pause();draw(score.duration);return}
+   // A slow device may only have produced this block. Hold the musical
+   // clock at its boundary instead of silently skipping the next notes.
+   if(!nodes.size&&p.end===kit.through&&!kit.ready){playNow(p.end/rate);return}
+   queueSound();
+  };
+  s.start(when,offset);
+ }
+}
 function live(){
  if(!playing)return;
- draw(ctx.currentTime-startTime);if(time>=score.duration){pause();return}
+ queueSound();draw(Math.max(playOrigin,ctx.currentTime-startTime));
+ if(time>=score.duration){pause();return}
  animation=requestAnimationFrame(live);
 }
-function playNow(t){
- if(!pcm)return;
+let playOrigin=0;
+function startIfReady(){
+ if(!kit||!waiting||!unlocked||job||dlg.open||time*rate>=kit.through)return;
+ nextPart=kit.parts.findIndex(p=>p.end>time*rate);
+ if(nextPart<0)return;
+ waiting=false;playing=true;loading.hidden=true;playOrigin=time;
+ startTime=ctx.currentTime+.012-time;
+ queueSound();transport();draw(time,true);
+ if(backdrop?.video)backdrop.el.play().catch(()=>{});
+ animation=requestAnimationFrame(live);
+}
+async function playNow(t){
+ if(!score||job||dlg.open)return;
  pause();
- time=t>=score.duration-.01?0:t;
- startTime=ctx.currentTime-time;src=ctx.createBufferSource();src.buffer=pcm;src.connect(monitor);src.onended=()=>{if(playing){pause();draw(score.duration)}};
- playing=true;draw(time,true);if(backdrop?.video)backdrop.el.play().catch(()=>{});
- src.start(0,time);transport();animation=requestAnimationFrame(live);
+ const key=armed;
+ time=t>=score.duration-.01?0:Math.max(0,t);
+ waiting=true;transport();
+ try{
+  const resume=enableAudio();warm();await resume;
+  if(armed!==key||job||dlg.open)return;
+  unlocked=true;startIfReady();
+  if(waiting){
+   draw(time,true);
+   setTimeout(()=>{if(armed===key&&waiting){loading.hidden=false;$('loadText').textContent='Đang chuẩn bị đoạn đã chọn…'}},250);
+  }
+ }catch(e){if(key===armed){pause();notice(e.message||'Không phát được âm thanh.',true)}}
 }
-function requestPCM(){
- if(pcm)return Promise.resolve(pcm);
- if(preparing)return preparing;
- if(!worker)throw Error('Hãy mở lại tệp MIDI rồi thử lần nữa.');
- loading.hidden=false;$('loadText').textContent='Chuẩn bị tiếng đàn…';$('loadBar').value=0;building=true;transport();
- preparing=new Promise((resolve,reject)=>{req={resolve,reject};worker.postMessage({action:'audio'})});
- return preparing;
+function toggle(){
+ if(!score||job||dlg.open)return;
+ if(playing||waiting)pause();else playNow(time);
 }
-function clearPCM(){
- if(req)req.reject(new Error('Đã dừng tạo âm thanh.'));
- req=null;preparing=null;loading.hidden=true;building=false;
+function acceptChunk(d){
+ const p=kit;
+ if(!p||p.id!==d.id)return;
+ const end=d.start+d.L.length;
+ if(d.start!==p.through||d.L.length!==d.R.length||end>p.length)throw Error('Dữ liệu âm thanh bị gián đoạn, hãy mở lại MIDI.');
+ p.parts.push({start:d.start,end,L:d.L,R:d.R});p.through=end;
+ startIfReady();queueSound();
 }
-async function toggle(){
- if(!score||building||job||dlg.open)return;
- if(playing){pause();return}
- const key=++armed;
- try{await enableAudio();await requestPCM();if(armed===key&&!job&&!dlg.open)playNow(time)}
- catch(e){if(key===armed)notice(e.message,true)}
+// Build a contiguous buffer only for the exporter, never for initial play.
+// Once an export has joined the blocks, the monitor reuses the same buffer.
+async function requestPCM(){
+ const p=warm();
+ if(!p.ready){
+  if(!p.complete)p.complete=new Promise((resolve,reject)=>{p.resolve=resolve;p.reject=reject});
+  await p.complete;
+ }
+ if(kit!==p)throw Error('Âm sắc đã thay đổi. Hãy xuất lại.');
+ if(p.parts.length===1)return audioPart(p.parts[0]);
+ let b;
+ try{
+  b=new AudioBuffer({length:p.length,numberOfChannels:2,sampleRate:rate});
+  for(const q of p.parts){
+   b.copyToChannel(q.L||q.buffer.getChannelData(0),0,q.start);
+   b.copyToChannel(q.R||q.buffer.getChannelData(1),1,q.start);
+  }
+ }catch{throw Error('Không đủ bộ nhớ. Hãy thử một đoạn MIDI ngắn hơn hoặc xuất không tiếng.')}
+ p.parts=[{start:0,end:p.length,buffer:b}];
+ return b;
 }
+$('timbre').onchange=()=>{
+ if(!score||job)return;
+ const resume=playing||waiting;
+ pause();clearPCM();
+ try{
+  warm();notice('Tiếng đàn: '+toneName()+'.');if(resume)playNow(time);
+ }catch(e){notice(e.message,true)}
+};
 function load(file,name,example=false){
- ++armed;pause();if(worker)worker.terminate();clearPCM();score=pcm=scene=null;time=0;transport();loading.hidden=true;
+ ++armed;pause();if(worker)worker.terminate();clearPCM();score=scene=null;time=0;transport();loading.hidden=true;
  $('demo').hidden=false;notice('Đang đọc MIDI…');
  if(location.protocol==='file:'){notice('Hãy mở qua GitHub Pages hoặc máy chủ nội bộ, không mở trực tiếp file HTML.',true);return}
- const work=worker=new Worker('piano.js');
+ const work=worker=new Worker('piano.js?v=4');
  function fault(message){
   if(worker!==work)return;
   if(!score){
@@ -196,14 +285,14 @@ function load(file,name,example=false){
    $('label').textContent='Tệp MIDI';$('song').textContent='Chọn một bản nhạc';$('stats').textContent='';
    $('current').textContent='0:00';$('length').textContent=' / 0:00';$('pedalValue').textContent='PED 0';$('pedalValue').parentElement.classList.remove('on');
   }
-  notice(message,true);if(req)req.reject(Error(message));req=null;clearPCM();transport();work.terminate();worker=null;
+  pause();notice(message,true);clearPCM(message);transport();work.terminate();worker=null;
  }
  work.onerror=()=>fault('Không chạy được bộ xử lý MIDI. Kiểm tra kết nối và các tệp của trang rồi thử lại.');
  work.onmessage=({data:d})=>{
-  if(work!==worker)return;
+  if(work!==worker||d.id!==undefined&&d.type!=='score'&&d.id!==kit?.id)return;
   if(d.type==='error')return fault(d.message);
   if(d.type==='score'){
-   score=d;time=0;
+   score=d;time=0;warm();
    $('label').textContent=example?'Bản nhạc mẫu':'Tệp MIDI';$('song').textContent=name;$('song').title=name;$('caption').value='';$('caption').placeholder=name;$('demo').hidden=example;
    $('stats').textContent=d.notes.length.toLocaleString('vi-VN')+' nốt  ·  '+d.tracks+' track  ·  '+d.tempo+' BPM'+(d.tempoChanges>1?' +':'');
    timeline.max=d.duration;$('length').textContent=' / '+formatTime(score.duration);
@@ -212,15 +301,14 @@ function load(file,name,example=false){
   }
   if(d.type==='progress'){
    $('loadText').textContent=d.label;$('loadBar').value=d.value;
-   if(job){$('runStatus').textContent=d.label;$('progress').value=d.value*.10}
+   if(job?.spec.audio&&!job.pcm&&!job.cancelled){$('runStatus').textContent=d.label;$('progress').value=d.value*.10}
   }
-  if(d.type==='audio'){
-   try{
-    pcm=new AudioBuffer({length:d.L.length,numberOfChannels:2,sampleRate:48000});
-    pcm.copyToChannel(d.L,0);pcm.copyToChannel(d.R,1);req.resolve(pcm);req=null;clearPCM();transport();
-    work.terminate();worker=null;
-    notice('Yamaha Disklavier Pro · Zenph  /  Stereo 48 kHz');
-   }catch{fault('Thiết bị thiếu bộ nhớ. Hãy thử MIDI ngắn hơn.')}
+  if(d.type==='chunk'){
+   try{acceptChunk(d)}catch(e){fault(e.message||'Không tạo được âm thanh.')}
+  }
+  if(d.type==='ready'&&d.id===kit?.id){
+   if(kit.through!==kit.length||d.stats.timbre!==kit.timbre)return fault('Âm thanh chưa đầy đủ, hãy mở lại tệp MIDI.');
+   kit.ready=true;kit.resolve?.();kit.resolve=kit.reject=null;
   }
  };
  work.postMessage({action:'load',midi:file},[file]);
@@ -245,14 +333,14 @@ $('open').onclick=()=>$('file').click();$('file').onchange=e=>{openMidi(e.target
 $('sound').onclick=()=>{$('volumeLevel').value=+$('volumeLevel').value?0:.85;volume()};
 $('volumeLevel').oninput=volume;
 hot.onclick=stageCanvas.onclick=toggle;
-$('back').onclick=()=>{if(playing)playNow(0);else draw(0,true)};
-timeline.addEventListener('input',()=>{const to=+timeline.value;if(playing)playNow(to);else draw(to,true)});
+$('back').onclick=()=>{if(playing||waiting)playNow(0);else draw(0,true)};
+timeline.addEventListener('input',()=>{const to=+timeline.value;if(playing||waiting)playNow(to);else draw(to,true)});
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('preview').requestFullscreen()}catch{notice('Trình duyệt chưa hỗ trợ chế độ toàn màn hình.',true)}};
 window.addEventListener('resize',wave);
 window.addEventListener('keydown',e=>{
- if(dlg.open||e.target.closest('button,input,select,textarea,a')||!score||building)return;
+ if(dlg.open||e.target.closest('button,input,select,textarea,a')||!score)return;
  if(e.code==='Space'){e.preventDefault();toggle()}
- if(e.code==='ArrowLeft'||e.code==='ArrowRight'){e.preventDefault();const at=clamp(time+(e.code==='ArrowLeft'?-5:5),0,score.duration);if(playing)playNow(at);else draw(at,true)}
+ if(e.code==='ArrowLeft'||e.code==='ArrowRight'){e.preventDefault();const at=clamp(time+(e.code==='ArrowLeft'?-5:5),0,score.duration);if(playing||waiting)playNow(at);else draw(at,true)}
 });
 let dragDepth=0,backTicket=0;
 function revoke(bg){
@@ -327,9 +415,10 @@ function stopExport(){
  if(!job)return;job.cancelled=true;job.cancelSeek?.();job.cancelAudio?.();$('abort').disabled=true;$('runStatus').textContent='Đang hủy…';
 }
 function popup(){
- if(!score||building||job)return;
+ if(!score||job)return;
  ++armed;pause();
  if(doneURL){URL.revokeObjectURL(doneURL);doneURL=null;$('save').removeAttribute('href')}
+ $('voiceInVideo').textContent='Âm thanh · '+toneName();
  $('trackExport').textContent=$('song').textContent+' · '+formatTime(score.duration)+' · '+$('aspect').value;
  $('config').hidden=$('begin').hidden=false;
  $('run').hidden=$('save').hidden=$('abort').hidden=true;warning('');checkCodec();dlg.showModal();
