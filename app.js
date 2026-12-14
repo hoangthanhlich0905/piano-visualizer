@@ -10,12 +10,15 @@ const themes=[
 ];
 const fxParams=[
  ['speed','Tốc độ rơi',40,225,102,1,'%'],['glow','Độ phát sáng',0,150,86,1,'%'],['body','Lõi sáng',0,100,91,1,'%'],
- ['thickness','Độ rộng nốt',40,115,100,1,'%'],['sparks','Tia lửa',0,140,64,1,'%'],['density','Mật độ sao',0,180,70,1,'%']
+ ['thickness','Độ rộng nốt',40,115,100,1,'%']
 ];
+const impactParams=[['sparks','Cường độ',0,140,70,1,'%'],['trail','Thời gian tan',.35,3,1.65,.05,' s']];
+const railParams=[['railIntensity','Độ sáng',0,100,77,1,'%'],['railWidth','Độ dày',.5,6,1.7,.1,' px']];
+const skyParams=[['density','Mật độ sao',0,180,70,1,'%']];
 const bgParams=[['dark','Độ tối',0,100,58,1,'%'],['blur','Độ mờ',0,32,2,1,' px'],['zoom','Phóng to',100,260,100,1,'%'],['panX','Vị trí ngang',0,100,50,1,'%'],['panY','Vị trí dọc',0,100,50,1,'%'],['offset','Video bắt đầu từ',0,60,0,.1,' s']];
 const keyParams=[['keyHeight','Chiều cao bàn phím',8,38,22,1,'%']];
-const controls=[...fxParams,...bgParams,...keyParams];
-const setFields=['left','right','bg','mapping','fit','aspect','range','caption'];
+const controls=[...fxParams,...impactParams,...railParams,...skyParams,...bgParams,...keyParams];
+const setFields=['left','right','bg','mapping','fit','aspect','range','caption','impact','rail'];
 const boolFields=['stars','grid','aurora','keyboard','octaves','titleOn','pedal'];
 const loading=$('loading'),stageCanvas=$('canvas'),hot=$('toggle'),timeline=$('timeline'),dlg=$('exportBox');
 let score=null,worker=null,scene=null,backdrop=null,playing=false,ctx=null,pcm=null,src=null,monitor=null,time=0,startTime=0,armed=0,building=false,preparing=null,req=null,job=null,doneURL=null,sizing=0,codecToken=0;
@@ -25,7 +28,9 @@ function fill(input){input.style.setProperty('--fill',(Number(input.value)-Numbe
 function inject(list,box){
  box.innerHTML=list.map(([id,title,a,b,v,step,unit])=>'<label class="range" id="row-'+id+'"><span class="flex"><span>'+title+'</span><output id="'+id+'Value"></output></span><input type="range" id="'+id+'" min="'+a+'" max="'+b+'" step="'+step+'" value="'+v+'"></label>').join('');
 }
-inject(fxParams,$('ranges'));inject(bgParams,$('backRanges'));
+inject(fxParams,$('ranges'));
+inject(impactParams,$('impactRanges'));inject(railParams,$('railRanges'));inject(skyParams,$('skyRanges'));
+inject(bgParams,$('backRanges'));
 const keyRange=document.createElement('div');$('layout').insertBefore(keyRange,$('octaves').parentElement);inject(keyParams,keyRange);
 $('palettes').innerHTML=themes.map(([title,a,b],i)=>'<button data-i="'+i+'" style="--a:'+a+';--b:'+b+'"><i class="orb"></i>'+title+use('tick')+'</button>').join('');
 function appearance(){
@@ -36,6 +41,13 @@ function appearance(){
  o.caption=o.caption.trim()||$('song').textContent;
  return o;
 }
+function frameRate(){
+ if($('fps').value!=='custom')return Number($('fps').value);
+ const raw=$('customFps').value.trim().replace(',','.');
+ if(!/^[0-9]{1,3}(?:[.][0-9]{1,3})?$/.test(raw))return NaN;
+ const f=Number(raw);
+ return f>=1&&f<=240?f:NaN;
+}
 function refreshControls(){
  for(const [id,,,,,,unit] of controls){$(id+'Value').textContent=$(id).value+unit;fill($(id))}
  for(const e of $('palettes').children){
@@ -43,8 +55,19 @@ function refreshControls(){
   e.setAttribute('aria-pressed',yes);e.querySelector('svg').style.display=yes?'':'none';
  }
  $('row-offset').hidden=!backdrop?.video;
+ $('impactRanges').hidden=$('impact').value==='off';
+ $('railRanges').hidden=$('rail').value==='off';
+ $('skyRanges').hidden=!$('stars').checked;
+ $('aurora').disabled=!!backdrop;
+ $('noteLabel').textContent='Phát sáng '+$('glow').value+'%';
+ $('hitLabel').textContent=$('impact').selectedOptions[0].textContent;
+ $('railLabel').textContent=$('rail').selectedOptions[0].textContent;
+ $('skyLabel').textContent=$('stars').checked?'Bầu trời sao':$('grid').checked?'Vạch theo phím':'Nền';
+ const fps=frameRate(),custom=$('fps').value==='custom';
+ $('customRow').hidden=$('fpsGuide').hidden=!custom;
+ $('customFps').setAttribute('aria-invalid',String(custom&&!fps));
  $('range').title='Phím ngoài âm vực piano được quy về quãng tám tương ứng';
- $('summaryText').textContent=$('aspect').value+' · '+$('size').value+'p · '+$('fps').value+' fps';
+ $('summaryText').textContent=$('aspect').value+' · '+$('size').value+'p · '+(fps||'?')+' fps';
  $('octaves').disabled=!$('keyboard').checked;$('keyHeight').disabled=!$('keyboard').checked;
  fill($('volumeLevel'));
 }
@@ -55,8 +78,8 @@ function defaults(){
  theme(0);
  for(const [id,,,,v] of controls)$(id).value=v;
  for(const id of boolFields)$(id).checked=['keyboard','aurora','stars'].includes(id);
- for(const id of ['aspect','range','fit','mapping'])$(id).selectedIndex=0;
- $('caption').value='';$('size').value=720;$('fps').value=60;$('format').value='auto';$('includeAudio').checked=true;$('trim').checked=false;
+ for(const id of ['aspect','range','fit','mapping','impact','rail'])$(id).selectedIndex=0;
+ $('caption').value='';$('size').value=720;$('fps').value='60';$('customFps').value='59.94';$('format').value='auto';$('includeAudio').checked=true;$('trim').checked=false;
  $('volumeLevel').value=.85;volume();refreshControls();
 }
 function tab(page){
@@ -276,20 +299,30 @@ window.addEventListener('drop',e=>{e.preventDefault();dragDepth=0;$('drop').hidd
 window.addEventListener('pagehide',e=>{if(!e.persisted){if(doneURL)URL.revokeObjectURL(doneURL);revoke(backdrop)}});
 function outputSpec(){
  const [w,h]=dimensions($('aspect').value,+$('size').value);
- return {w,h,fps:+$('fps').value,format:$('format').value,audio:$('includeAudio').checked,from:$('trim').checked?+$('start').value:0,to:$('trim').checked?Math.min(score.duration,+$('end').value):score.duration};
+ return {w,h,fps:frameRate(),format:$('format').value,audio:$('includeAudio').checked,from:$('trim').checked?+$('start').value:0,to:$('trim').checked?Math.min(score.duration,+$('end').value):score.duration};
 }
 function warning(s){$('fail').textContent=s;$('fail').hidden=!s}
 async function checkCodec(){
  const id=++codecToken;$('bounds').hidden=!$('trim').checked;refreshControls();
  const s=outputSpec();
- $('begin').disabled=true;warning('');$('codec').textContent='Đang kiểm tra bộ mã hóa…';
+ $('begin').disabled=true;warning('');
+ $('specHint').textContent=s.w+' × '+s.h+(s.fps?' · '+s.fps+' fps':'');
+ if(!s.fps){$('codec').textContent='Nhập tốc độ từ 1 đến 240 fps, tối đa 3 chữ số thập phân.';return}
+ $('codec').textContent='Đang kiểm tra bộ mã hóa…';
  try{
-  const size=s.w+' × '+s.h,p=await planVideo(s);if(id!==codecToken||job)return;
-  $('codec').textContent=size+' · '+p.fmt.toUpperCase()+' · '+(p.method==='frame'?'Dựng từng khung hình, '+s.fps+' fps. Tuỳ máy, có thể lâu hơn thời lượng bản nhạc.':'Ghi thời gian thực, mục tiêu '+s.fps+' fps. Giữ trang hiển thị; máy chậm có thể rớt khung hình.')+(backdrop?.video?' Video nền được lặp, không lấy tiếng.':'');
+  const p=await planVideo(s);if(id!==codecToken||job)return;
+  const exact=p.method==='frame',rate=p.bitrate+(s.audio?(p.audioConfig?.bitrate||160000):0);
+  const bytes=Math.max(0,Math.ceil(rate*(s.to-s.from)/8/1048576));
+  $('specHint').textContent=s.w+' × '+s.h+' · '+p.fmt.toUpperCase()+' · '+s.fps+' fps'+(bytes?' · ≈ '+bytes+' MiB':'');
+  $('codec').textContent=(exact?'Dựng từng khung hình. Thời gian dựng phụ thuộc thiết bị.':'Ghi thời gian thực. FPS là mục tiêu, máy chậm có thể bỏ khung. Giữ trang hiển thị.')+
+   (s.w*s.h>2200000||s.fps>60||bytes>350?' Nên thử đoạn ngắn trước vì cấu hình này cần nhiều bộ nhớ.':'')+
+   (backdrop?.video?' Video nền lặp, tắt tiếng.':'');
   $('begin').disabled=false;
  }catch(e){if(id===codecToken)$('codec').textContent=e.message}
 }
 for(const id of ['fps','size','format','includeAudio','trim'])$(id).onchange=checkCodec;
+$('customFps').oninput=checkCodec;
+for(const id of ['start','end'])$(id).onchange=checkCodec;
 function stopExport(){
  if(!job)return;job.cancelled=true;job.cancelSeek?.();job.cancelAudio?.();$('abort').disabled=true;$('runStatus').textContent='Đang hủy…';
 }
@@ -309,12 +342,13 @@ $('export').onclick=$('prefs').onclick=popup;
 $('begin').onclick=async()=>{
  if(job||!score)return;
  const s=outputSpec();
+ if(!s.fps){warning('Nhập tốc độ khung hình hợp lệ.');return}
  if(!Number.isFinite(s.from+s.to)||s.from<0||s.from>=s.to||s.to-s.from<.08){warning('Chọn đoạn hợp lệ dài ít nhất 0,08 giây.');return}
- const currentJob=job={cancelled:false,spec:s,source:backdrop,options:appearance(),score,canvas:surface(s.w,s.h),pcm:null};
+ const currentJob=job={cancelled:false,spec:s,source:backdrop,options:appearance(),score,canvas:null,pcm:null};
  $('begin').hidden=$('config').hidden=true;$('abort').hidden=$('run').hidden=false;$('abort').disabled=false;$('dismiss').disabled=true;
  $('runStatus').textContent='Chuẩn bị xuất…';$('progress').value=0;$('exportDetail').textContent='';warning('');
  try{
-  if(globalThis.MediaRecorder)await enableAudio();
+  if(s.audio&&globalThis.MediaRecorder)await enableAudio();
   const p=currentJob.plan=await planVideo(s);cancelled(currentJob);
   if(s.audio){
    const signal=new Promise((_,reject)=>{currentJob.cancelAudio=()=>reject(Error('Đã hủy.'))});
@@ -322,6 +356,8 @@ $('begin').onclick=async()=>{
   }
   cancelled(currentJob);
   currentJob.ctx=ctx;
+  currentJob.canvas=surface(s.w,s.h);
+  if(!currentJob.canvas.getContext('2d',{alpha:false}))throw Error('Không đủ bộ nhớ đồ họa. Hãy chọn kích thước nhỏ hơn.');
   await document.fonts.ready;
   currentJob.report=(percent,detail)=>{
    $('runStatus').textContent='Xuất '+p.fmt.toUpperCase()+' · '+Math.floor(percent)+'%';$('progress').value=10+percent*.9;$('exportDetail').textContent=detail;
@@ -329,13 +365,14 @@ $('begin').onclick=async()=>{
   const data=p.method==='frame'?await exportExact(currentJob):await exportRealtime(currentJob);
   cancelled(currentJob);if(!data.size)throw Error('Video trống. Hãy chọn cấu hình khác.');
   doneURL=URL.createObjectURL(data);
-  $('save').href=doneURL;$('save').download=($('song').textContent.replace(/[<>:"/\\|?*]/g,'-').slice(0,92)||'Nocturne')+'-'+Math.min(s.w,s.h)+'p.'+p.fmt;
+  $('save').href=doneURL;$('save').download=($('song').textContent.replace(/[<>:"/\\|?*]/g,'-').slice(0,92)||'Nocturne')+'-'+Math.min(s.w,s.h)+'p-'+s.fps+'fps.'+p.fmt;
   $('runStatus').textContent='Video đã sẵn sàng';$('progress').value=100;
   $('exportDetail').textContent=[p.fmt.toUpperCase(),s.w+' × '+s.h,(p.method==='frame'?s.fps+' fps':'ghi thời gian thực'),(data.size/1048576).toFixed(1)+' MiB'].join(' · ');
   $('save').hidden=false;
  }catch(e){
   $('begin').hidden=$('config').hidden=false;$('run').hidden=true;warning(currentJob.cancelled?'Đã hủy. Bạn có thể thay đổi cấu hình và xuất lại.':e.message||'Không xuất được video. Hãy thử định dạng WebM ở 720p.');
  }finally{
+  if(currentJob.canvas){currentJob.canvas.width=currentJob.canvas.height=1;currentJob.canvas=null}
   $('abort').hidden=true;$('dismiss').disabled=false;job=null;transport();draw(time,true);
  }
 };

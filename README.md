@@ -2,7 +2,11 @@
 
 Mở MIDI để xem các nốt rơi xuống bàn phím, nghe tiếng piano lấy mẫu và xuất thành video. Trang này chạy hoàn toàn phía trình duyệt, không cần máy chủ xử lý, API, tài khoản hay cài gói phụ thuộc. MIDI, ảnh và video bạn mở từ thiết bị không được ứng dụng gửi đi.
 
-## Đưa lên GitHub Pages
+## Cập nhật trang đang chạy
+
+Nếu đã cài Nocturne và nhận ZIP **bản cập nhật**, giải nén rồi ghi đè sáu tệp `index.html`, `style.css`, `app.js`, `scene.js`, `video.js`, `README.md` tại đúng thư mục cũ. Commit cả sáu tệp cùng lúc. Không xóa `piano.js`, `mark.svg` hoặc bất kỳ thư mục nào của bản đầy đủ. ZIP cập nhật không chạy độc lập. Khi Pages triển khai xong, tải lại trang. Trong **Bố cục**, mục đầu tiên phải là **16:9 · YouTube**.
+
+## Đưa bản đầy đủ lên GitHub Pages
 
 1. Giải nén ZIP. Tạo một kho GitHub riêng cho Nocturne hoặc dùng một thư mục trống trong trang hiện có.
 2. Chọn **Add file → Upload files**, kéo **toàn bộ nội dung sau giải nén** vào kho và commit. Không đưa nguyên ZIP lên thay cho mã. Giữ nguyên tên và cấu trúc: `index.html`, `style.css`, `mark.svg`, `app.js`, `scene.js`, `piano.js`, `video.js`, `README.md` và các thư mục `fonts/`, `media/`, `vendor/`, `licenses/`. Tệp lớn nhất khoảng 12,7 MiB. Không cần Git LFS hoặc npm.
@@ -13,20 +17,24 @@ Mở MIDI để xem các nốt rơi xuống bàn phím, nghe tiếng piano lấy
 
 - **Mở MIDI** hoặc thả tệp `.mid` / `.midi` vào trang. Nếu chưa có MIDI, nhấn nút phát để nghe bản mẫu **Mây ngâu**. Lần đầu phát, trang tải bộ tiếng đàn từ chính trang web và dựng âm thanh trong bộ nhớ.
 - **Màu sắc**: thử **Băng lam** với lõi trắng xanh, chọn bảng màu khác hoặc tự đặt hai đầu màu. Có thể phân màu theo cao độ, hai vùng phím (ngăn ở C4), track, kênh MIDI hoặc lực đánh. Hai vùng phím không phải là nhận diện tay trái/phải tự động.
-- **Hiệu ứng**: tốc độ rơi đổi quãng thời gian nhìn thấy trước, không đổi tempo. Tinh chỉnh ánh sáng, độ rộng nốt, tia lửa, sao và vạch dọc. Tắt sao nếu muốn giữ phông hình sạch.
+- **Hiệu ứng → Nốt rơi**: quầng sáng mềm ôm theo viền từng nốt. Chỉnh quầng sáng, độ sáng của lõi và độ rộng riêng. Tốc độ rơi chỉ thay đổi quãng thời gian nhìn thấy trước, không đổi tempo.
+- **Khi chạm phím**: chọn Dải bụi sáng để hạt sáng uốn theo các sợi lượn, Sương sao để có ánh lấp lánh dịu, Xung tròn để tạo vòng sáng lan ra hoặc Tia lửa. Tùy chỉnh cường độ và thời gian tan. Chọn Tắt để chỉ giữ màu phím đang nhấn.
+- **Vạch ngang**: Lụa sáng phản chiếu mỗi lần nhấn, Gợn sóng và Sao băng chạy sang hai bên, Viền đôi và Nét đơn giữ khung hình tĩnh hơn. Có thể tắt vạch, chỉnh độ sáng hoặc độ dày. Độ dày tính theo khung tham chiếu 1280 × 720, tự tăng giảm cùng độ phân giải.
+- **Không gian**: chỉnh mật độ sao, bật/tắt vạch dọc hoặc quầng sáng nền. Khi dùng ảnh/video, quầng sáng nền mặc định được thay thế. Tắt cả sao và vạch dọc để giữ nền sạch.
 - **Nền**: chọn ảnh hoặc video cục bộ. Dùng **Lấp đầy** để phủ kín khung, **Hiện toàn cảnh** để giữ đủ ảnh, rồi điều chỉnh vị trí, phóng to, độ tối và độ mờ. Để dễ đọc trên nền sáng, thử độ tối 65%, độ mờ 3–6 px. Video nền phát lặp, có thể đặt thời điểm bắt đầu và luôn tắt tiếng. MP4 H.264 và WebM là những lựa chọn nên thử; khả năng đọc phụ thuộc trình duyệt. Nền tùy chọn thay thế cảnh đồi và quầng sáng mặc định.
-- **Bố cục**: 21:9 điện ảnh, 16:9 ngang, 9:16 dọc hoặc 1:1 vuông. Chọn toàn bộ 88 phím hoặc **Vừa bản nhạc** để phóng lớn vùng đang chơi. Có thể ẩn bàn phím, chỉnh chiều cao, bật nhãn Đô, chỉ báo pedal và tiêu đề. Mặc định không ghi tên bản nhạc, logo hay giao diện vào video.
+- **Bố cục**: mặc định 16:9 YouTube, có thể đổi sang 21:9 điện ảnh, 9:16 dọc hoặc 1:1 vuông. Chọn toàn bộ 88 phím hoặc **Vừa bản nhạc** để phóng lớn vùng đang chơi. Có thể ẩn bàn phím, chỉnh chiều cao, bật nhãn Đô, chỉ báo pedal và tiêu đề. Mặc định không ghi tên bản nhạc, logo hay giao diện vào video.
 - Nhấn nút phát hoặc chạm vào khung hình để phát/tạm dừng. Có thể tua bằng thanh thời gian. Khi không nhập dữ liệu, dùng phím cách để phát/tạm dừng, mũi tên trái hoặc phải để nhảy 5 giây.
 - Chọn **Xuất video → Tạo video → Tải video**. Để kiểm tra nhanh, bật **Chỉ xuất một đoạn**, nhập thời gian đầu/cuối theo giây. Thanh âm lượng của trình phát chỉ ảnh hưởng khi nghe thử. Muốn xuất không tiếng, tắt **Tiếng piano** trong hộp xuất.
 - Lưu video trước khi tải lại hoặc đóng trang. Tệp nguồn và cài đặt không được lưu qua lần mở kế tiếp. **Đặt lại** trả các tùy chỉnh về mặc định nhưng không gỡ MIDI hoặc phông nền.
 
 ## Chọn cấu hình
 
-- Ưu tiên Chrome/Edge mới trên máy tính, qua HTTPS. Thử **Tự động · 720p · 60 fps** trước. Ở tỉ lệ 21:9, 720p là 1680 × 720; với 9:16, 720p là 720 × 1280. Hộp xuất hiển thị kích thước thật, định dạng và phương thức sẵn có.
-- **Dựng từng khung hình**: WebCodecs kết xuất theo đồng hồ MIDI, 24/30/60 fps. Máy chậm có thể mất nhiều thời gian hơn độ dài bản nhạc mà không cần bỏ khung. Số hình/giây xử lý trên thanh tiến trình là tốc độ dựng, không phải tốc độ phát của tệp. Video nền được tua theo từng khung xuất; video 24/30 fps không tự biến thành 60 hình mới mỗi giây. Nền dài hoặc nén mạnh có thể khiến quá trình này chậm.
-- **Ghi thời gian thực**: khi WebCodecs không hỗ trợ, trang thử MediaRecorder. Đây là tốc độ đích, không đảm bảo đủ mọi khung. Giữ tab hiển thị và màn hình bật. Thời gian xuất xấp xỉ độ dài đoạn nhạc. Tối ưu nhất là dùng ảnh nền, hạ còn 30 fps, giảm hiệu ứng hoặc chọn 480p khi máy yếu.
+- Ưu tiên Chrome/Edge mới trên máy tính, qua HTTPS. Thử **Tự động · 720p · 60 fps** trước. Ở 16:9, **2K · 1440p** là 2560 × 1440 (QHD), **4K · 2160p** là 3840 × 2160 (UHD). 9:16 đảo chiều; 1:1 dùng cạnh bằng mức đã chọn. Ở 21:9, 2160p là 5040 × 2160, một số máy chỉ mã hóa được chiều ngang đến 4096 px. Xem kích thước thật và dung lượng ước tính trong hộp xuất.
+- Chọn **24, 25, 30, 48, 50, 60, 90, 120 fps** hoặc **Tùy chỉnh** từ 1 đến 240 fps, tối đa 3 chữ số thập phân. Ví dụ: 23,976 hoặc 59.94. Có thể dùng dấu phẩy hoặc chấm. Trình duyệt phải có bộ mã hóa tương ứng với cả độ phân giải lẫn fps. Tăng fps không thay đổi tốc độ bản nhạc.
+- **Dựng từng khung hình**: WebCodecs kết xuất theo thời gian bản MIDI với tốc độ khung hình đã chọn. Máy chậm có thể mất nhiều thời gian hơn độ dài bản nhạc mà không cần bỏ khung. Số hình/giây xử lý trên thanh tiến trình là tốc độ dựng, không phải tốc độ phát của tệp. Video nền được tua theo từng khung xuất; video 24/30 fps không tự biến thành 60 hình mới mỗi giây. Nền dài hoặc nén mạnh có thể khiến quá trình này chậm.
+- **Ghi thời gian thực**: khi WebCodecs không hỗ trợ và mục tiêu không quá 60 fps, trang thử MediaRecorder. Đây là tốc độ đích, không đảm bảo đủ mọi khung. Giữ tab hiển thị và màn hình bật. Thời gian xuất xấp xỉ độ dài đoạn nhạc. Tối ưu nhất là dùng ảnh nền, hạ còn 30 fps, giảm hiệu ứng hoặc chọn 480p khi máy yếu.
 - Hỗ trợ MP4 (H.264, AAC khi bật tiếng) và WebM (VP8/VP9, Opus khi bật tiếng) tùy trình duyệt. Nếu MP4 bị từ chối hoặc xuất lỗi, chọn **WebM · 720p · 30 fps**. Trình duyệt có thể hỗ trợ xem mà không hỗ trợ mã hóa.
-- Trên điện thoại hãy thử đoạn ngắn trước. Bản dài, 1080p, video nền và 60 fps cần nhiều RAM. Cắt đoạn chỉ giảm dung lượng video: nếu có tiếng, toàn bộ âm thanh bài MIDI vẫn được dựng trong bộ nhớ. Khi thiếu RAM, chia MIDI thành bài ngắn hoặc xuất không tiếng.
+- Trên điện thoại hãy thử đoạn ngắn trước. Bản dài, 2K/4K, video nền và fps cao cần nhiều RAM. Ở 4K 60 fps, một phút có thể cần khoảng 430 MiB cho tệp xuất, chưa kể bộ nhớ để xử lý. Nếu gặp lỗi, thử 1080p, giảm fps hoặc thay video nền bằng ảnh. Cắt đoạn chỉ giảm dung lượng video: nếu có tiếng, toàn bộ âm thanh bài MIDI vẫn được dựng trong bộ nhớ. Khi thiếu RAM, chia MIDI thành bài ngắn hoặc xuất không tiếng.
 - MIDI chuẩn loại 0/1 dùng PPQ; tối đa 8 MiB, 10 phút nhạc, 65.000 nốt, 256 track, 250.000 sự kiện. Có thêm 3 giây cho âm cuối ngân. Tất cả kênh phát bằng tiếng piano, không giữ nguyên phối khí General MIDI. Nốt ngoài vùng A0–C8 được đổi quãng tám về trong vùng này.
 - Độ dài thanh nốt theo lúc nhấn/nhả phím; âm ngân có thể kéo dài hơn nhờ sustain. Chỉ báo **PED** lấy giá trị CC64 cao nhất giữa các kênh. Giá trị 64–127 giữ âm đến khi nhả pedal, 1–63 mô phỏng phần ngân ngắn. Cách này không tái tạo hoàn toàn bộ cộng hưởng cơ học của từng cây đàn.
 

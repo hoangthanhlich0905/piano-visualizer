@@ -125,3 +125,21 @@ dialog p{font-size:13px;color:var(--muted);line-height:1.6;overflow-wrap:anywher
 @media(max-width:580px){.bar>.wrap{height:64px}.brand{font-size:24px;gap:7px}.brand img{width:30px;height:30px}.actions{gap:7px}.actions button{padding:10px;min-height:38px;font-size:12px;gap:6px}.actions svg{width:16px;height:16px}.track{display:block}.stats{text-align:left;margin-top:1px;padding:0}h1{font-size:31px}.overline{font-size:10px;margin-bottom:4px}.deck{padding:12px 12px 13px}.scrub{margin-bottom:7px;height:28px}.transport{gap:7px}#toggle{height:37px;width:37px}.time{font-size:12px}.icon{height:32px;width:32px}#volumeLevel{display:none}#full{top:8px;right:8px;width:30px;height:30px}#palettes{grid-template-columns:repeat(2,minmax(0,1fr))}.pedal{margin:0;min-width:61px}.notice{font-size:11px}#preview,aside{border-radius:13px}footer.wrap{font-size:11px}.pane .line{min-height:47px}.range{padding:13px 0 5px}}
 @media(max-width:380px){.brand img{display:none}.actions svg{display:none}.pedal{display:none}.bar>.wrap{height:58px}.summary{font-size:10px}.seg button{font-size:11px}}
 @media(max-width:320px){.brand{font-size:20px}.actions button{font-size:11px}#palettes button{font-size:11px}}
+
+/* One group at a time keeps the preview and adjustment controls in reach. */
+.fxPanel+.fxPanel{border-top:1px solid var(--line)}
+.fxPanel[open]{padding-bottom:9px}
+.fxPanel summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:48px;cursor:pointer;font-weight:750;color:#dce4f5;font-size:13px;user-select:none}
+.fxPanel summary::-webkit-details-marker{display:none}
+.fxPanel summary span{margin-left:auto;max-width:50%;font-size:11.5px;line-height:1.4;color:#aab9d0;font-weight:600;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.fxPanel summary::after{content:"";width:6px;height:6px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg);margin:0 4px 3px 5px;transition:transform .15s}
+.fxPanel[open] summary::after{transform:rotate(225deg);margin-top:5px}
+.fxPanel[open] summary span,.fxPanel summary:hover{color:var(--accent)}
+.fxPanel .range:first-child{padding-top:5px}
+.fxPanel .line select{max-width:68%}
+#customFps{width:44%;margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#customFps[aria-invalid=true]{border-color:#e7a799}
+#fpsGuide{margin:0 0 8px}
+#specHint{font-weight:750;color:var(--accent);margin-top:10px}
+#codec{white-space:pre-line}
+@media(max-width:400px){dialog{padding:17px}.pair{gap:9px}.pair label{font-size:12px}.pair select{padding-inline:6px}.summary{gap:7px;flex-wrap:wrap}.fxPanel summary span{font-size:11px}}
